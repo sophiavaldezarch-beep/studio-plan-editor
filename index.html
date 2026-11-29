@@ -348,10 +348,13 @@ async function applyStart(p,st){
 }
 function projectSheet(){const p=cur();
   $('#sheet').innerHTML=`<header><h3>Project file</h3><button id="sx">Close</button></header><div class="body">
-   <div class="form"><b>Project name</b><input type="text" id="fName" value="${esc(p.name)}" aria-label="Project name"><button id="fNameOk">Rename project</button></div><div class="form"><b>Plan start</b><p class="note">${p.start?'This project has a plan start. Plans open in the plan editor.':'No plan start yet. Add the start file made from your Rhino model, and Ground, Level 1, 2 and 3 appear on the map.'}</p><button class="pri" id="fStart">${p.start?'Replace plan start file':'Add plan start file'}</button></div>
+   <div class="form" id="syncBox"><b>Cloud sync</b>${window.StudioSync&&StudioSync.config()?`<p class="note">On. Syncing with your private folder <b>${esc(StudioSync.config().repo)}</b>. Every change saves on this device first, then syncs when you are online. If two devices change the same thing, the newer one wins and the older one is kept in the folder's backups.</p><button id="sNow" class="pri">Sync now</button><button id="sOff">Turn sync off on this device</button>`:`<p class="note">Keeps this project the same on your iPad, phone and laptop, and keeps every version. Needs your private GitHub folder and key (see the steps Claude sent). The key stays on this device.</p><label>Folder<input type="text" id="sRepo" placeholder="your-name/studio-data" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>Key<input type="password" id="sKey" placeholder="github_pat_..." autocomplete="off" style="font:inherit;font-size:14px;border:1px solid var(--edge);border-radius:14px;padding:9px 12px;background:var(--card);color:var(--ink);width:100%"></label><button class="pri" id="sOn">Turn on sync</button><p class="note" id="sMsg"></p>`}</div><div class="form"><b>Project name</b><input type="text" id="fName" value="${esc(p.name)}" aria-label="Project name"><button id="fNameOk">Rename project</button></div><div class="form"><b>Plan start</b><p class="note">${p.start?'This project has a plan start. Plans open in the plan editor.':'No plan start yet. Add the start file made from your Rhino model, and Ground, Level 1, 2 and 3 appear on the map.'}</p><button class="pri" id="fStart">${p.start?'Replace plan start file':'Add plan start file'}</button></div>
    <div class="form"><b>Backup</b><p class="note">Saves this whole project (drawings, versions, plan edits) as one file. Keep it in OneDrive. It is also how you move a project between iPad and laptop.</p><button id="fSave">Save project file</button><button id="fOpen">Open a project file</button></div>
    ${p.links&&p.links.editor?`<div class="form"><b>Linked plan editor</b><p class="note">Plan bubbles open your linked editor instead of the one inside this app.</p><button id="fUnlink">Use the app's own editor again</button></div>`:''}<div class="form"><b>Drawings pack</b><p class="note">Adds a set of finished drawings (diagrams, sections, renders). A drawing with the same name gets a new version, nothing is replaced.</p><button id="fPack">Add drawings pack</button></div></div>`;
   $('#sheet').hidden=false;$('#sx').onclick=()=>$('#sheet').hidden=true;
+  $('#sOn')&&($('#sOn').onclick=async()=>{const r=$('#sRepo').value,k=$('#sKey').value;if(!r||!k){$('#sMsg').textContent='Fill in both the folder and the key.';return}$('#sMsg').textContent='Checking…';const err=await StudioSync.connect(r,k);if(err){$('#sMsg').textContent=err;return}toast('Sync is on');projectSheet()});
+  $('#sNow')&&($('#sNow').onclick=()=>{StudioSync.run();toast('Syncing')});
+  $('#sOff')&&($('#sOff').onclick=()=>{StudioSync.disconnect();projectSheet();toast('Sync off on this device. Your work stays here.')});
   $('#fNameOk').onclick=()=>{const v=$('#fName').value.trim();if(!v)return;p.name=v;p.example=false;save(p);render();toast('Renamed to '+v)};
   $('#fUnlink')&&($('#fUnlink').onclick=()=>{p.links_off=p.links;delete p.links;save(p);projectSheet();toast('Plans open the app editor again')});
   $('#fStart').onclick=()=>pickJSON(st=>{if(st.format!=='studio-start-1'||!st.d0){toast('That is not a plan start file');return}$('#sheet').hidden=true;applyStart(p,st)});
@@ -517,6 +520,7 @@ $('#bDark').onclick=()=>{const on=!document.body.dataset.dark;if(on)document.bod
 $('#bAdd').onclick=addDrawing;$('#bNew').onclick=newProject;$('#bMore').onclick=projectSheet;
 $('#psel').onchange=e=>{S.cur=e.target.value;try{localStorage.setItem('hub:cur',S.cur)}catch(e){}$('#map').dataset.c='';render()};
 addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(render,150)});
+addEventListener('studio-sync-applied',async()=>{S.projects=(await all()).sort((a,b)=>(!!a.localOnly)-(!!b.localOnly));if(!S.projects.some(p=>p.id===S.cur))S.cur=S.projects[0].id;render();if(!$('#sheet').hidden)toast('Updated from your other device')});
 (async()=>{
   DB=await openDB();S.projects=await all();
   if(!S.projects.length){const p=seedProject();S.projects=[p];save(p)}
@@ -525,6 +529,7 @@ addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(re
 })();
 </script>
 
+<script src="sync.js"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}));let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl)return;rl=true;location.reload()})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}</script>
 </body></html>
