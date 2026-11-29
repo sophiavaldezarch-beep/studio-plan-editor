@@ -2,7 +2,7 @@
 (function(){
   const qs=new URLSearchParams(location.search), PID=qs.get('p')||'';
   window.PFX='sp:'+PID+':'; window.PNAME='Project';
-  window.BRAND=t=>'<a href="./" style="color:inherit;text-decoration:none;border:1px solid #cfc9e2;padding:3px 8px;margin-right:6px">&larr; Hub</a>'+t;
+  window.BRAND=t=>'<a href="./" class="homeLink" aria-label="Home, back to the project dashboard" style="display:inline-flex;align-items:center;gap:6px;color:#fff;background:#2a2a2e;text-decoration:none;border-radius:999px;padding:5px 14px;margin-right:8px;font-weight:600"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="currentColor"/></svg>Home</a>'+t;
   try{const f=qs.get('f');if(f)localStorage.setItem(PFX+'L2:floor',f)}catch(e){}
   const openDB=()=>new Promise((res,rej)=>{const q=indexedDB.open('studioHub',2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains('p'))d.createObjectStore('p',{keyPath:'id'});if(!d.objectStoreNames.contains('docs'))d.createObjectStore('docs',{keyPath:'k'})};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
   const tx=(db,st,mode,fn)=>new Promise((res,rej)=>{const t=db.transaction(st,mode);const r=fn(t.objectStore(st));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)});
@@ -30,3 +30,9 @@
   function alertBox(t){const show=()=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;background:#2b2a45;color:#fff;padding:14px 16px;z-index:99;font:15px system-ui';d.innerHTML=t+' <a href="./" style="color:#a9cdee">Back to hub</a>';document.body.appendChild(d)};if(document.readyState==='loading')addEventListener('DOMContentLoaded',show);else show()}
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
+// Home button: always-visible way back to the project dashboard
+(function(){function add(){if(document.getElementById('homeBtn'))return;const a=document.createElement('a');a.id='homeBtn';a.href='./';a.setAttribute('aria-label','Home, back to the project dashboard');
+ a.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="currentColor"/></svg><span>Home</span>';
+ a.style.cssText='position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:9999;display:flex;align-items:center;gap:8px;padding:10px 18px;min-height:44px;border-radius:999px;background:#2a2a2e;color:#fff;font:600 15px Inter,Helvetica,Arial,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+ a.onclick=e=>{e.preventDefault();setTimeout(()=>{location.href='./'},350)};document.body.appendChild(a);const chk=()=>{const l=document.querySelector('.homeLink');a.style.display=l&&l.offsetParent&&l.getBoundingClientRect().width>0?'none':'flex'};setTimeout(chk,400);setTimeout(chk,2000);addEventListener('resize',chk)}
+ if(document.body)add();else document.addEventListener('DOMContentLoaded',add)})();
