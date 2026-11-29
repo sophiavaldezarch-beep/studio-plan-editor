@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#23408f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Studio">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>*,*::before,*::after{box-sizing:border-box}body{margin:0}img{max-width:100%}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}</style>
+<title>Studio Project Hub</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: top bar, then a big map canvas (drawings orbit the model like the web), Shelf = same cards in a grid; detail opens as a side sheet (bottom sheet on phone). */
+:root{
+  --bg:#ffffff; --paper:#f7f6fb; --ink:#2b2a45; --mute:#7d7b9c; --line:#e3e0ea; --edge:#cfc9e2;
+  --web:#6f9fe0; --webSoft:rgba(111,159,224,.45); --navy:#23408f; --navyInk:#ffffff; --glow:rgba(111,159,224,.18);
+  --edit:#4f7fd0; --ok:#5f8f4f;
+  --display:"Space Grotesk",Helvetica,Arial,sans-serif; --body:Inter,Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#15172a; --paper:#1d2036; --ink:#ecebf7; --mute:#9d9bbd; --line:#2c2f4a; --edge:#3a3e60;
+  --web:#7fa9e6; --webSoft:rgba(127,169,230,.40); --navy:#3a5bbd; --navyInk:#ffffff; --glow:rgba(127,169,230,.16);
+  --edit:#86acee; --ok:#8cc07a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#15172a; --paper:#1d2036; --ink:#ecebf7; --mute:#9d9bbd; --line:#2c2f4a; --edge:#3a3e60;
+  --web:#7fa9e6; --webSoft:rgba(127,169,230,.40); --navy:#3a5bbd; --navyInk:#ffffff; --glow:rgba(127,169,230,.16);
+  --edit:#86acee; --ok:#8cc07a; color-scheme:dark}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding-block:14px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
+.top h1{font-family:var(--display);font-size:22px;font-weight:600;margin:0;text-wrap:balance}
+.sub{color:var(--mute);font-size:13px}
+.bar{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+button,select,input[type=text]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--edge);padding:9px 14px;min-height:40px;cursor:pointer}
+input[type=text]{cursor:text;width:100%}
+button:focus-visible,select:focus-visible,input:focus-visible,.card:focus-visible{outline:2px solid var(--edit);outline-offset:2px}
+button.on,button.pri{background:var(--navy);color:var(--navyInk);border-color:var(--navy)}
+.seg{display:flex}.seg button+button{border-left:none}
+main{flex:1;min-height:0;position:relative}
+#map{position:absolute;inset:0;overflow:auto}
+#mapBox{margin:0 auto;position:relative}#mapIn{position:absolute;left:0;top:0}
+#mapIn svg{position:absolute;left:0;top:0;pointer-events:none}
+.hubc{position:absolute;transform:translate(-50%,-50%);width:180px;height:180px;border-radius:50%;background:var(--navy);color:var(--navyInk);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-shadow:0 0 0 16px var(--glow);padding:16px}
+.hubc b{font-family:var(--display);font-size:20px;line-height:1.15}.hubc span{font-size:12px;opacity:.85;margin-top:6px}
+.glabel{position:absolute;transform:translate(-50%,-50%);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:600;white-space:nowrap}
+.card{background:var(--bg);border:1px solid var(--edge);cursor:pointer;display:flex;flex-direction:column}
+.card.ed{border:2px solid var(--edit)}
+.card img{width:100%;aspect-ratio:16/10;object-fit:contain;background:var(--paper);display:block}
+.card .t{font-weight:600;font-size:14px;padding:8px 10px 2px}
+.card .v{font-size:12px;color:var(--mute);padding:0 10px 9px}
+.card .v b{color:var(--edit);font-weight:600}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border:1px solid var(--edit);color:var(--edit);margin-left:4px}
+.tag.l{border-color:var(--edge);color:var(--mute)}
+#mapIn .card{position:absolute;width:200px;transform:translate(-50%,-50%)}
+#shelf{position:absolute;inset:0;overflow:auto;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#shelf h2{font-family:var(--display);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:8px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;margin-bottom:28px}
+.sheet{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--bg);border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(0,0,0,.12);display:flex;flex-direction:column;z-index:20;padding-top:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.sheet header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.sheet header h3{margin:0;font-family:var(--display);font-size:18px;flex:1;min-width:0}
+.sheet .body{overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.sheet .big{width:100%;background:var(--paper);border:1px solid var(--line)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.vers{display:flex;flex-direction:column;border:1px solid var(--line)}
+.ver{display:flex;align-items:center;gap:10px;padding:8px 10px;border-top:1px solid var(--line);cursor:pointer}
+.ver:first-child{border-top:none}.ver.sel{background:var(--paper)}
+.ver img{width:56px;height:38px;object-fit:contain;background:var(--paper)}
+.ver .vn{font-weight:600;font-variant-numeric:tabular-nums;width:38px}.ver .vd{color:var(--mute);font-size:12px;flex:1}
+.note{font-size:13px;color:var(--mute);line-height:1.5}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;font-size:14px;z-index:30;max-width:90%}
+.form{display:flex;flex-direction:column;gap:10px}.form label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+.example{font-size:12px;color:var(--mute);border:1px dashed var(--edge);padding:2px 8px}
+@media (max-width:640px){.sheet{top:auto;height:85%;width:100%;border-left:none;border-top:1px solid var(--line)}}
+@media (prefers-reduced-motion:no-preference){.card{transition:transform .15s}.card:hover{transform:translate(-50%,-50%) scale(1.02)}.grid .card:hover{transform:scale(1.02)}}
+</style>
+</head><body>
+
+<div class="top">
+  <h1 id="pname">Project</h1>
+  <span class="sub" id="psub"></span>
+  <div class="bar">
+    <select id="psel" aria-label="Project"></select>
+    <div class="seg"><button id="bMap" class="on">Map</button><button id="bShelf">Shelf</button></div>
+    <button id="bAdd" class="pri">+ Add drawing</button>
+    <button id="bNew">New project</button>
+  </div>
+</div>
+<main>
+  <div id="map"><div id="mapBox"><div id="mapIn"></div></div></div>
+  <div id="shelf" hidden></div>
+</main>
+<div class="sheet" id="sheet" hidden></div>
+<input type="file" id="file" accept="image/*" hidden>
+<script type="application/json" id="seed">[]</script>
+<script>
+const GROUPS={plan:{n:'Plan',ed:1},unit:{n:'Unit type',ed:1},model:{n:'3D view'},section:{n:'Section'},elevation:{n:'Elevation'},diagram:{n:'Diagram'},render:{n:'Render'},other:{n:'Other'}};
+const $=s=>document.querySelector(s);
+let DB=null, S={projects:[],cur:null,view:'map'};
+function uid(){return Math.random().toString(36).slice(2,10)}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+// ---------- storage (IndexedDB, wrapped; page still works if blocked) ----------
+function openDB(){return new Promise(r=>{try{const q=indexedDB.open('studioHub',1);q.onupgradeneeded=()=>q.result.createObjectStore('p',{keyPath:'id'});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}})}
+function all(){return new Promise(r=>{if(!DB)return r([]);try{const q=DB.transaction('p').objectStore('p').getAll();q.onsuccess=()=>r(q.result||[]);q.onerror=()=>r([])}catch(e){r([])}})}
+function save(p){p.saved=Date.now();if(!DB)return;try{DB.transaction('p','readwrite').objectStore('p').put(p)}catch(e){toast('Could not save on this device')}}
+try{const k=localStorage.getItem('hub:view');if(k)S.view=k}catch(e){}
+function seedProject(){
+  let seed=[];try{seed=JSON.parse($('#seed').textContent)}catch(e){}
+  const t=Date.now();
+  return {id:uid(),name:'My first project',model:'Rhino model',
+    drawings:seed.map((s,i)=>({id:uid(),name:s.n,group:s.k,versions:[{id:uid(),label:s.v,date:t-i*36e5,img:s.img}],chosen:null}))};
+}
+function cur(){return S.projects.find(p=>p.id===S.cur)}
+function shown(d){return d.versions.find(v=>v.id===d.chosen)||d.versions[d.versions.length-1]}
+function fmt(t){const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
+// ---------- render ----------
+function cardHTML(d){
+  const v=shown(d),ed=GROUPS[d.group]?.ed;const ch=d.chosen&&v.id===d.chosen;
+  return `<div class="card${ed?' ed':''}" tabindex="0" data-id="${d.id}"><img alt="" src="${v.img}"><div class="t">${esc(d.name)}<span class="tag${ch?'':' l'}">${ch?'chosen':'latest'}</span></div><div class="v">${ed?'<b>&#9998; plan editor</b> &middot; ':''}${esc(v.label)}${d.versions.length>1?' &middot; '+d.versions.length+' versions':''}</div></div>`}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function render(){
+  const p=cur();if(!p)return;
+  $('#pname').textContent=p.name;
+  $('#psub').innerHTML=(p.example?'<span class="example">Example data</span> ':'')+p.drawings.length+' drawings &middot; saved on this device';
+  $('#psel').innerHTML=S.projects.map(x=>`<option value="${x.id}"${x.id===p.id?' selected':''}>${esc(x.name)}</option>`).join('');
+  $('#bMap').classList.toggle('on',S.view==='map');$('#bShelf').classList.toggle('on',S.view==='shelf');
+  $('#map').hidden=S.view!=='map';$('#shelf').hidden=S.view!=='shelf';
+  const ds=p.drawings.filter(d=>!d.archived);
+  const top=ds.filter(d=>GROUPS[d.group]?.ed), bot=ds.filter(d=>!GROUPS[d.group]?.ed);
+  // shelf
+  $('#shelf').innerHTML=(top.length?`<h2>Plans &middot; open in plan editor</h2><div class="grid">${top.map(cardHTML).join('')}</div>`:'')+(bot.length?`<h2>Other drawings</h2><div class="grid">${bot.map(cardHTML).join('')}</div>`:'')+(ds.length?'':'<p class="note">No drawings yet. Press + Add drawing to put your first plan, section or diagram here.</p>');
+  // map: plans on the upper arc, others on the lower arc, all tied to the model
+  const W=1400,H=1060,cx=W/2,cy=H/2,rx=W/2-120,ry=H/2-130;const pos=[];
+  const place=(list,a0,a1)=>{const n=list.length;list.forEach((d,i)=>{const a=n===1?(a0+a1)/2:a0+(a1-a0)*i/(n-1);pos.push({d,x:cx+Math.cos(a)*rx,y:cy+Math.sin(a)*ry})})};
+  place(top,Math.PI*1.15,Math.PI*1.85);place(bot,Math.PI*0.85,Math.PI*0.15);
+  const lines=pos.map(o=>{const mx=(cx+o.x)/2,my=(cy+o.y)/2;return `<path d="M${cx} ${cy} Q ${mx+(o.x-cx)*.15} ${cy+(o.y-cy)*.25} ${o.x} ${o.y}"/>`}).join('');
+  const m=$('#map'),k=Math.max(m.clientWidth<700?0.55:0.3,Math.min(1,m.clientWidth/W,m.clientHeight/H));
+  const mi=$('#mapIn');mi.style.width=W+'px';mi.style.height=H+'px';mi.style.transform='scale('+k+')';mi.style.transformOrigin='0 0';
+  $('#mapBox').style.width=Math.round(W*k)+'px';$('#mapBox').style.height=Math.round(H*k)+'px';
+  $('#mapIn').innerHTML=`<svg width="${W}" height="${H}"><g stroke="var(--webSoft)" stroke-width="5" fill="none" stroke-linecap="round">${lines}</g></svg>`+
+    `<div class="hubc" style="left:${cx}px;top:${cy}px"><b>${esc(p.name.replace(/\s*\(.*\)/,''))}</b><span>${esc(p.model||'Rhino model')}</span></div>`+
+    (top.length?`<div class="glabel" style="left:${cx}px;top:26px">Plans &middot; tap to open in plan editor</div>`:'')+
+    (bot.length?`<div class="glabel" style="left:${cx}px;top:${H-22}px">Other drawings &middot; view, versions, export</div>`:'')+
+    pos.map(o=>cardHTML(o.d).replace('class="card','style="left:'+o.x+'px;top:'+o.y+'px" class="card')).join('');
+  if(m.scrollWidth>m.clientWidth&&!m.dataset.c){m.scrollLeft=(m.scrollWidth-m.clientWidth)/2;m.dataset.c=1}
+}
+// ---------- detail sheet ----------
+let open=null,pick=null;
+function openSheet(id){
+  const p=cur(),d=p.drawings.find(x=>x.id===id);if(!d)return;open=id;pick=pick&&d.versions.some(v=>v.id===pick)?pick:shown(d).id;
+  const v=d.versions.find(x=>x.id===pick),ed=GROUPS[d.group]?.ed;
+  $('#sheet').innerHTML=`<header><h3>${esc(d.name)}</h3><button id="sx" aria-label="Close">Close</button></header><div class="body">
+   <img class="big" alt="${esc(d.name)} ${esc(v.label)}" src="${v.img}">
+   <div class="acts">
+    ${ed?'<button class="pri" id="sEd">Open in plan editor</button>':''}
+    <button id="sCh">${d.chosen===v.id?'Chosen &#10003;':'Mark '+esc(v.label)+' as chosen'}</button>
+    <button id="sAdd">Add new version</button>
+    <button id="sIll">To Illustrator (layers)</button>
+    <button id="sRh">To Rhino</button>
+   </div>
+   <div><div class="note" style="margin-bottom:6px">Versions (newest first). Nothing is ever overwritten.</div><div class="vers">${d.versions.slice().reverse().map(x=>`<div class="ver${x.id===pick?' sel':''}" data-v="${x.id}"><img alt="" src="${x.img}"><span class="vn">${esc(x.label)}</span><span class="vd">${fmt(x.date)}</span>${x.id===d.chosen?'<span class="tag">chosen</span>':''}</div>`).join('')}</div></div>
+   <div class="acts"><button id="sRen">Rename</button><button id="sArc">Hide from hub</button></div>
+   <p class="note">${d.chosen?'The hub shows the chosen version.':'No version chosen, so the hub shows the latest.'}</p></div>`;
+  $('#sheet').hidden=false;
+  $('#sx').onclick=()=>{$('#sheet').hidden=true;open=null;pick=null};
+  $('#sCh').onclick=()=>{d.chosen=d.chosen===v.id?null:v.id;save(p);render();openSheet(id)};
+  $('#sAdd').onclick=()=>addFile(img=>{const n='v'+(d.versions.length+1);d.versions.push({id:uid(),label:n,date:Date.now(),img});pick=null;save(p);render();openSheet(id);toast(n+' added')});
+  $('#sEd')&&($('#sEd').onclick=()=>toast('The plan editor joins the hub in the next build step'));
+  $('#sIll').onclick=()=>toast('Layered Illustrator export comes with the plan editor step');
+  $('#sRh').onclick=()=>toast('Rhino export comes with the Rhino scripts step');
+  $('#sRen').onclick=()=>{const b=$('#sheet .body');b.insertAdjacentHTML('afterbegin',`<div class="form"><label>New name<input type="text" id="rn" value="${esc(d.name)}"></label><button class="pri" id="rnOk">Save name</button></div>`);$('#rn').focus();$('#rnOk').onclick=()=>{d.name=$('#rn').value.trim()||d.name;save(p);render();openSheet(id)}};
+  $('#sArc').onclick=()=>{d.archived=true;save(p);$('#sheet').hidden=true;render();toast('Hidden from the hub, still kept in the project')};
+  $('#sheet').querySelectorAll('.ver').forEach(e=>e.onclick=()=>{pick=e.dataset.v;openSheet(id)});
+}
+function addFile(cb){const f=$('#file');f.value='';f.onchange=()=>{const x=f.files[0];if(!x)return;shrink(x).then(cb)};f.click()}
+function shrink(file){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1800/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.85))};im.onerror=()=>r(fr.result);im.src=fr.result};fr.readAsDataURL(file)})}
+function addDrawing(){
+  $('#sheet').innerHTML=`<header><h3>Add drawing</h3><button id="sx">Close</button></header><div class="body"><div class="form">
+   <label>Name<input type="text" id="an" placeholder="Level 2 plan"></label>
+   <label>Kind<select id="ag">${Object.entries(GROUPS).map(([k,g])=>`<option value="${k}">${g.n}${g.ed?' (opens in plan editor)':''}</option>`).join('')}</select></label>
+   <button class="pri" id="aOk">Pick picture and add</button>
+   <p class="note">Any picture works for now (PNG or JPG export of a drawing). Plans made in the plan editor will appear here by themselves once the editor is joined in.</p></div></div>`;
+  $('#sheet').hidden=false;$('#sx').onclick=()=>$('#sheet').hidden=true;
+  $('#aOk').onclick=()=>{const name=$('#an').value.trim()||'New drawing',group=$('#ag').value;addFile(img=>{const p=cur();const d={id:uid(),name,group,versions:[{id:uid(),label:'v1',date:Date.now(),img}],chosen:null};p.drawings.push(d);save(p);render();openSheet(d.id);toast(name+' added')})};
+}
+function newProject(){
+  $('#sheet').innerHTML=`<header><h3>New project</h3><button id="sx">Close</button></header><div class="body"><div class="form">
+   <label>Project name<input type="text" id="nn" placeholder="P05 Housing"></label>
+   <label>Rhino model it starts from<input type="text" id="nm" placeholder="P05_Model_v1.3dm"></label>
+   <button class="pri" id="nOk">Create project</button>
+   <p class="note">The Rhino script that brings in levels and building outlines comes in a later step. For now this makes an empty hub.</p></div></div>`;
+  $('#sheet').hidden=false;$('#sx').onclick=()=>$('#sheet').hidden=true;
+  $('#nOk').onclick=()=>{const p={id:uid(),name:$('#nn').value.trim()||'New project',model:$('#nm').value.trim()||'Rhino model',drawings:[]};S.projects.push(p);S.cur=p.id;save(p);$('#sheet').hidden=true;render()};
+}
+// ---------- wire up ----------
+document.addEventListener('click',e=>{const c=e.target.closest('.card');if(c){pick=null;openSheet(c.dataset.id)}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList?.contains('card')){pick=null;openSheet(e.target.dataset.id)}if(e.key==='Escape')$('#sheet').hidden=true});
+$('#bMap').onclick=()=>{S.view='map';try{localStorage.setItem('hub:view','map')}catch(e){}render()};
+$('#bShelf').onclick=()=>{S.view='shelf';try{localStorage.setItem('hub:view','shelf')}catch(e){}render()};
+$('#bAdd').onclick=addDrawing;$('#bNew').onclick=newProject;
+$('#psel').onchange=e=>{S.cur=e.target.value;try{localStorage.setItem('hub:cur',S.cur)}catch(e){}$('#map').dataset.c='';render()};
+addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(render,150)});
+(async()=>{
+  DB=await openDB();S.projects=await all();
+  if(!S.projects.length){const p=seedProject();S.projects=[p];save(p)}
+  let c=null;try{c=localStorage.getItem('hub:cur')}catch(e){}
+  S.cur=S.projects.some(p=>p.id===c)?c:S.projects[0].id;render();
+})();
+</script>
+
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}</script>
+</body></html>
