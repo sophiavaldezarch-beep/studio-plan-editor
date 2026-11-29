@@ -174,9 +174,17 @@ button.st{cursor:pointer;padding:4px 12px}button.st:not(.ok)::before{content:"";
 .chk{display:flex;flex-direction:column;gap:6px;font-size:13.5px}.chk label{display:flex;gap:8px;align-items:flex-start}
 .scale-ok{color:#2f5a22;font-weight:600}.scale-bad{color:#b22d2d;font-weight:600}
 .reqbox{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;white-space:pre-wrap;background:var(--paper);border-radius:12px;padding:10px 12px;border:1px solid var(--line)}
-.tray{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
-.tray button{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:14px;padding:6px;width:104px;min-height:0;font-size:11px}
-.tray img{width:90px;height:60px;object-fit:contain;background:var(--paper);border-radius:8px}
+.bbar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.bbar .lab{font-size:12.5px;color:var(--mute)}
+.bstage .gd{position:absolute;pointer-events:none}
+.bstage .gd.c{border-left:1px dashed rgba(63,95,168,.55)}.bstage .gd.r{border-top:1px dashed rgba(63,95,168,.55)}
+.bstage .gd.mg{border:1px dashed rgba(63,95,168,.45)}
+.bstage .sn{position:absolute;pointer-events:none;background:#e0399b;z-index:5}
+.bstage .tl span{font-weight:700;font-size:12px}
+.pks{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.pks button{display:flex;flex-direction:column;align-items:stretch;gap:5px;border-radius:16px;padding:8px;min-height:0;font-size:12.5px;text-align:left}
+.pks img{width:100%;height:84px;object-fit:contain;background:#fff;border-radius:10px}
+.pks .on2{font-size:11px;color:var(--mute)}
 
 /* dark mode (toggle, saved per device) */
 body[data-dark]{--bg:#141416;--bg2:#141416;--card:#1f1f23;--paper:#2a2a30;--ink:#ececef;--mute:#a3a3ad;--line:#34343b;--edge:#45454e;--glass:rgba(31,31,35,.82);--shadow:0 6px 24px rgba(0,0,0,.45),0 1px 3px rgba(0,0,0,.4);--editSoft:#25304a;--edit:#8fb0f0;color-scheme:dark}
@@ -184,7 +192,7 @@ body[data-dark][data-look=mono]{--lnFill:#d9d9de;--lnEdge:#d9d9de;--pillBg:#ecec
 body[data-dark] button.pri,body[data-dark] button.on,body[data-dark][data-look=mono] button.pri,body[data-dark][data-look=mono] #bMore{background:#ececef;color:#141416;border-color:#ececef}
 body[data-dark] .seg button.on{background:#3a3a42;color:#fff}
 body[data-dark][data-look=mono] #mapIn .card img{box-shadow:0 0 0 3px #ececef,0 0 0 9px #141416,0 0 0 11px var(--gk),var(--shadow)}
-body[data-dark] #mapIn .card img,body[data-dark] .card img,body[data-dark] .thumbs .th img,body[data-dark] .tray img,body[data-dark] .ver img{background:#fff}
+body[data-dark] #mapIn .card img,body[data-dark] .card img,body[data-dark] .thumbs .th img,body[data-dark] .ver img{background:#fff}
 body[data-dark] .hubc{background:#ececef;color:#141416}
 body[data-dark][data-look=mono] .tag{background:rgba(20,20,22,.85);color:#ececef}
 body[data-dark] .cs{background:#3a3f1c;color:#e9efb7}
@@ -455,58 +463,92 @@ const SCALES={'1/64"':1/64,'1/32"':1/32,'1/16"':1/16,'1/8"':1/8,'3/16"':3/16,'1/
 function scIn(s){if(!s)return 0;const m=String(s).match(/(\d+)\s*\/\s*(\d+)/);return m?(+m[1])/(+m[2]):0}
 function inch(v){const w=Math.floor(v+1e-6),f=Math.round((v-w)*8);return (f===8?(w+1)+'"':(w?w:'')+(f?(w?' ':'')+(f%2?f+'/8':f%4?(f/2)+'/4':'1/2'):(w?'':'0'))+'"')}
 function bItemSize(it){const k=SCALES[it.sc]??scIn(it.sc);const w=k&&it.realW?it.realW*k:(it.ntsW||8);return {w,h:w*(it.asp||0.7)}}
-function bTiles(b){const pw=Math.max(1,b.tw-2*b.m),ph=Math.max(1,b.th-2*b.m),A=[Math.ceil(b.w/pw)*Math.ceil(b.h/ph),pw,ph],B=[Math.ceil(b.w/ph)*Math.ceil(b.h/pw),ph,pw];return A[0]<=B[0]?{n:A[0],pw:A[1],ph:A[2],land:b.tw>b.th}:{n:B[0],pw:B[1],ph:B[2],land:b.tw<=b.th}}
+function bTiles(b){const m=b.m||0,L={pw:Math.max(1,17-2*m),ph:Math.max(1,11-2*m),land:true},P={pw:Math.max(1,11-2*m),ph:Math.max(1,17-2*m),land:false};const f=o=>({...o,cols:Math.ceil(b.w/o.pw-1e-9),rows:Math.ceil(b.h/o.ph-1e-9)});const A=f(L),C=f(P);A.n=A.cols*A.rows;C.n=C.cols*C.rows;return b.orient==='land'?A:b.orient==='port'?C:(A.n<=C.n?A:C)}
+function bTileName(r,c){return String.fromCharCode(65+r)+(c+1)}
 let bSel=null;
 function bCur(p){p.boards=p.boards||{list:[]};const B=p.boards;if(!B.list.length)B.list.push({id:uid(),name:'Board 1',w:36,h:24,method:'tile',tw:17,th:11,m:0.25,items:[]});if(!B.list.some(b=>b.id===B.cur))B.cur=B.list[0].id;return B.list.find(b=>b.id===B.cur)}
 function bDeliv(p,d){const I=(p.deliv&&p.deliv.items)||[];return I.find(it=>it.kind==='drawing'&&dLinked(p,it).includes(d))}
-function renderBoards(){const p=cur(),b=bCur(p),box=$('#brd');const t=bTiles(b);
-  const ds=p.drawings.filter(d=>!d.archived);
+function bScaleKey(sc){const v=scIn(sc);return v?Object.keys(SCALES).find(s=>Math.abs(SCALES[s]-v)<1e-9)||sc:'NTS'}
+function bPlace(p,b,d){const dv=bDeliv(p,d),src=shown(d).img;const go=asp=>{const it={id:uid(),did:d.id,x:0,y:0,sc:dv&&dv.scale?bScaleKey(dv.scale):'NTS',realW:d.realW||0,ntsW:8,asp:asp||0.7};const s=bItemSize(it),o=(b.items.length%5);
+    it.x=Math.max(0,Math.round(((b.w-s.w)/2+o)*4)/4);it.y=Math.max(0,Math.round(((b.h-s.h)/2+o)*4)/4);b.items.push(it);bSel=it.id;save(p);$('#sheet').hidden=true;renderBoards();toast(d.name+' added. Drag it into place.')};
+  const im=new Image();im.onload=()=>go(im.naturalHeight/im.naturalWidth);im.onerror=()=>go(0.7);if(src)im.src=src;else go(0.7)}
+function bPicker(){const p=cur(),b=bCur(p),ds=p.drawings.filter(d=>!d.archived),on=new Set(b.items.map(i=>i.did));
+  $('#sheet').innerHTML=`<header><h3>Add a drawing to ${esc(b.name)}</h3><button id="sx">Close</button></header><div class="body">
+   <div class="brow2" style="margin-bottom:12px"><input type="text" id="pkN" placeholder="Name for a new picture" style="flex:1;min-width:160px;font:inherit;border:1px solid var(--edge);border-radius:12px;padding:8px 10px;background:var(--card);color:var(--ink)"><button class="pri" id="pkUp">Upload a picture</button></div>
+   <p class="note" style="margin:0 0 10px">Or tap one of your drawings. It lands in the middle of the board at its deliverable scale.</p>
+   <div class="pks">${ds.map(d=>`<button data-pk="${d.id}"><img alt="" src="${shown(d).img||''}"><span>${esc(d.name)}</span><span class="on2">${esc(shown(d).label||'')}${on.has(d.id)?' &middot; already on this board':''}</span></button>`).join('')||'<span class="note">No drawings in the hub yet. Upload a picture above.</span>'}</div></div>`;
+  $('#sheet').hidden=false;$('#sx').onclick=()=>$('#sheet').hidden=true;
+  $('#sheet').querySelectorAll('[data-pk]').forEach(x=>x.onclick=()=>bPlace(p,b,p.drawings.find(d=>d.id===x.dataset.pk)));
+  $('#pkUp').onclick=()=>{const name=$('#pkN').value.trim()||'Board picture '+(p.drawings.length+1);addFile(img=>{const d={id:uid(),name,group:'other',versions:[{id:uid(),label:'v1',date:Date.now(),img}],chosen:null};p.drawings.push(d);save(p);bPlace(p,b,d)})}}
+function renderBoards(){const p=cur(),b=bCur(p),box=$('#brd');const t=bTiles(b);const wy=scrollY,by=box.scrollTop;
+  if(b.grid===undefined)b.grid=1;if(b.snap===undefined)b.snap=true;if(b.guides===undefined)b.guides=true;if(!b.orient)b.orient='auto';
+  const tA=bTiles({...b,orient:'land'}),tP=bTiles({...b,orient:'port'});
   const bad=[];b.items.forEach(it=>{const d=p.drawings.find(x=>x.id===it.did),s=bItemSize(it);it._out=it.x<0||it.y<0||it.x+s.w>b.w+0.01||it.y+s.h>b.h+0.01;const dv=d&&bDeliv(p,d);it._need=dv&&dv.scale&&scIn(dv.scale)&&it.sc!=='NTS'&&Math.abs(scIn(dv.scale)-(SCALES[it.sc]??scIn(it.sc)))>1e-9?dv.scale:null;if(it._out||it._need||(scIn(it.sc)&&!it.realW))bad.push(it)});
   const sel=b.items.find(x=>x.id===bSel);
   box.innerHTML=`<div class="bwrap"><div class="bpanel"><div class="brow2"><h2 style="margin-right:auto">Boards</h2><div class="btabs">${p.boards.list.map(x=>`<button class="${x.id===b.id?'on':''}" data-b="${x.id}">${esc(x.name)}</button>`).join('')}<button id="bNewB">+ Board</button></div></div>
    <div class="brow2"><label>Name <input type="text" id="bN" value="${esc(b.name)}" style="width:150px"></label><label>Board <input type="number" step="0.5" min="4" id="bW" value="${b.w}"> x <input type="number" step="0.5" min="4" id="bH" value="${b.h}"> in</label>
     <select id="bPre" aria-label="Board size presets"><option value="">Sizes</option>${[[36,24],[24,36],[48,36],[36,48],[42,30],[30,42],[17,11],[11,17]].map(([w,h])=>`<option value="${w}x${h}">${w} x ${h} in</option>`).join('')}</select></div>
    <div class="brow2"><div class="seg"><button id="mPlot" class="${b.method==='plot'?'on':''}">Plot whole board</button><button id="mTile" class="${b.method==='tile'?'on':''}">Tile on 11 x 17</button></div>
-    ${b.method==='tile'?`<label>Margin <input type="number" step="0.125" min="0" id="bM" value="${b.m}"> in</label><span class="note">${t.n} sheets of 11 x 17 (${t.land?'landscape':'portrait'}), each prints ${inch(t.pw)} x ${inch(t.ph)}. Trim the margins and butt-join.</span>`:`<span class="note">One ${b.w} x ${b.h} in plot on the large-format plotter.</span>`}</div>
+    ${b.method==='tile'?`<div class="seg" aria-label="Sheet direction"><button data-or="auto" class="${b.orient==='auto'?'on':''}">Fewest sheets</button><button data-or="land" class="${b.orient==='land'?'on':''}">Landscape (${tA.n})</button><button data-or="port" class="${b.orient==='port'?'on':''}">Portrait (${tP.n})</button></div><label>Margin <input type="number" step="0.125" min="0" id="bM" value="${b.m}"> in</label>`:''}</div>
+   <div class="note">${b.method==='tile'?`<b>${t.cols} across x ${t.rows} down = ${t.n} sheets</b> of 11 x 17, ${t.land?'landscape':'portrait'}. Each sheet carries ${inch(t.pw)} x ${inch(t.ph)} of the board. Sheet A1 is top left, letters go down, numbers go across. Trim the ${inch(b.m)} margins and butt-join.`:`One ${b.w} x ${b.h} in plot on the large-format plotter.`}</div>
+   <div class="bbar"><button class="pri" id="bAddD">+ Add drawing</button><span class="lab">Grid</span><div class="seg"><button data-gr="0" class="${b.grid==0?'on':''}">Off</button><button data-gr="1" class="${b.grid==1?'on':''}">1"</button><button data-gr="6" class="${b.grid==6?'on':''}">6"</button></div>
+    <button id="bGd" class="${b.guides?'on':''}">Guide lines</button><button id="bSn" class="${b.snap?'on':''}">Snap</button></div>
    <div id="bSt" class="bstage"></div>
-   <div class="note">Drag drawings to place them. Sizes are true to scale on the board. ${bad.length?`<span class="scale-bad">${bad.length} drawing${bad.length>1?'s need':' needs'} a fix (red).</span>`:b.items.length?'<span class="scale-ok">All drawings fit and match their deliverable scale.</span>':''}</div>
-   <div><div class="note" style="margin-bottom:6px">Add a drawing to this board</div><div class="tray">${ds.map(d=>`<button data-add="${d.id}"><img alt="" src="${shown(d).img}"><span>${esc(d.name)}</span></button>`).join('')||'<span class="note">No drawings in the hub yet.</span>'}</div></div>
+   <div class="note">Drag drawings to place them. Sizes are true to scale on the board.${b.snap?' Snap holds to the 1/4" grid, the guide lines and the edges and centres of other drawings (pink line).':''} ${bad.length?`<span class="scale-bad">${bad.length} drawing${bad.length>1?'s need':' needs'} a fix (red).</span>`:b.items.length?'<span class="scale-ok">All drawings fit and match their deliverable scale.</span>':'<b>Tap + Add drawing to start.</b>'}</div>
    ${sel?bSelPanel(p,b,sel):''}</div>
    <div class="bpanel"><h2>Plot check, every time</h2><div class="chk">
     <label><input type="checkbox">Print at <b>Actual size / 100%</b>. Never "Fit to page" or "Shrink oversized pages".</label>
-    <label><input type="checkbox">Paper size in the print dialog is ${b.method==='tile'?'<b>11 x 17 (Tabloid)</b> for every tile':'<b>'+b.w+' x '+b.h+' in</b>'}.</label>
+    <label><input type="checkbox">Paper size in the print dialog is ${b.method==='tile'?`<b>11 x 17 (Tabloid), ${t.land?'landscape':'portrait'}</b> for every sheet`:'<b>'+b.w+' x '+b.h+' in</b>'}.</label>
     <label><input type="checkbox">Measure the scale bar on the print with a ruler: ${[...new Set(b.items.map(i=>i.sc).filter(s=>scIn(s)))].map(s=>`at ${s}=1'-0", <b>${Math.round(1/scIn(s))} ft = 1 in</b>`).join('; ')||'place a drawing with a scale first'}.</label>
-    ${b.method==='tile'?'<label><input type="checkbox">Check the 1 in test square in a tile corner measures exactly 1 in before printing the rest.</label>':''}</div></div>
-   <div class="bpanel"><h2>Request the design file</h2><p class="note" style="margin:0">This writes what to build: board, plotting, and every drawing at its scale. Copy it and send it to Claude in the Studio thread. The file comes back ${b.method==='tile'?'as one PDF per board plus 11 x 17 tile pages with crop marks, a scale bar and a 1 in test square':'as a PDF at full board size with a scale bar and a 1 in test square'}, plus a layered Illustrator file.</p>
+    ${b.method==='tile'?'<label><input type="checkbox">Check the 1 in test square on sheet A1 measures exactly 1 in before printing the rest.</label>':''}</div></div>
+   <div class="bpanel"><h2>Request the design file</h2><p class="note" style="margin:0">This writes what to build: board, plotting, and every drawing at its scale. Copy it and send it to Claude in the Studio thread. The file comes back ${b.method==='tile'?'as one PDF per board plus 11 x 17 tile pages with crop marks, sheet names, a scale bar and a 1 in test square':'as a PDF at full board size with a scale bar and a 1 in test square'}, plus a layered Illustrator file.</p>
     <div class="reqbox" id="bReq">${esc(bRequest(p,b))}</div><div class="acts"><button class="pri" id="bCopy">Copy request</button><button id="bSave">Save request file</button></div></div></div>`;
   // stage
   const st=$('#bSt'),k=Math.min(st.parentElement.clientWidth-4,1100)/b.w;st.style.width=b.w*k+'px';st.style.height=b.h*k+'px';
-  let h='';if(b.method==='tile'){for(let y=0;y<b.h-1e-6;y+=t.ph)for(let x=0;x<b.w-1e-6;x+=t.pw)h+=`<div class="tl" style="left:${x*k}px;top:${y*k}px;width:${Math.min(t.pw,b.w-x)*k}px;height:${Math.min(t.ph,b.h-y)*k}px"><span>${Math.round(y/t.ph)*Math.ceil(b.w/t.pw)+Math.round(x/t.pw)+1}</span></div>`}
-  h+=b.items.map(it=>{const d=p.drawings.find(x=>x.id===it.did);if(!d)return '';const s=bItemSize(it);return `<div class="it${it.id===bSel?' sel':''}${bad.includes(it)?' bad':''}" data-i="${it.id}" style="left:${it.x*k}px;top:${it.y*k}px;width:${s.w*k}px;height:${s.h*k}px"><b>${esc(d.name)} &middot; ${esc(it.sc)}</b><img alt="" src="${shown(d).img}"></div>`}).join('');st.innerHTML=h;
-  st.onpointerdown=e=>{const el=e.target.closest('.it');if(!el){if(bSel){bSel=null;renderBoards()}return}const it=b.items.find(x=>x.id===el.dataset.i);bSel=it.id;el.classList.add('sel');const x0=e.clientX,y0=e.clientY,ix=it.x,iy=it.y;let moved=false;st.setPointerCapture(e.pointerId);
-    st.onpointermove=ev=>{const dx=(ev.clientX-x0)/k,dy=(ev.clientY-y0)/k;if(Math.abs(dx)+Math.abs(dy)>0.05)moved=true;it.x=Math.round((ix+dx)*8)/8;it.y=Math.round((iy+dy)*8)/8;el.style.left=it.x*k+'px';el.style.top=it.y*k+'px'};
-    st.onpointerup=()=>{st.onpointermove=null;st.onpointerup=null;save(p);renderBoards()}};
+  if(b.grid){const mi='rgba(42,42,46,.10)',ma='rgba(42,42,46,.28)';const L=[`linear-gradient(90deg,${ma} 1px,transparent 1px)`,`linear-gradient(${ma} 1px,transparent 1px)`],Z=[`${6*k}px ${6*k}px`,`${6*k}px ${6*k}px`];
+    if(b.grid==1){L.push(`linear-gradient(90deg,${mi} 1px,transparent 1px)`,`linear-gradient(${mi} 1px,transparent 1px)`);Z.push(`${k}px ${k}px`,`${k}px ${k}px`)}st.style.backgroundImage=L.join(',');st.style.backgroundSize=Z.join(',')}else{st.style.backgroundImage='none'}
+  let h='';if(b.method==='tile'){for(let r=0;r<t.rows;r++)for(let c=0;c<t.cols;c++){const x=c*t.pw,y=r*t.ph;h+=`<div class="tl" style="left:${x*k}px;top:${y*k}px;width:${Math.min(t.pw,b.w-x)*k}px;height:${Math.min(t.ph,b.h-y)*k}px"><span>${bTileName(r,c)}</span></div>`}}
+  if(b.guides){h+=`<div class="gd c" style="left:${b.w/2*k}px;top:0;height:100%"></div><div class="gd r" style="top:${b.h/2*k}px;left:0;width:100%"></div><div class="gd mg" style="left:${k}px;top:${k}px;width:${(b.w-2)*k}px;height:${(b.h-2)*k}px"></div>`}
+  h+=b.items.map(it=>{const d=p.drawings.find(x=>x.id===it.did);if(!d)return '';const s=bItemSize(it);return `<div class="it${it.id===bSel?' sel':''}${bad.includes(it)?' bad':''}" data-i="${it.id}" style="left:${it.x*k}px;top:${it.y*k}px;width:${s.w*k}px;height:${s.h*k}px"><b>${esc(d.name)} &middot; ${esc(it.sc)}</b><img alt="" src="${shown(d).img}"></div>`}).join('');
+  h+='<div class="sn" id="snX" hidden></div><div class="sn" id="snY" hidden></div>';st.innerHTML=h;
+  // snapping: grid + guide lines + other drawings' edges and centres
+  const snap=(it,nx,ny)=>{const s=bItemSize(it);if(!b.snap)return {x:Math.round(nx*8)/8,y:Math.round(ny*8)/8};const th=Math.max(0.25,10/k);
+    const X=[0,b.w,b.w/2],Y=[0,b.h,b.h/2];if(b.guides){X.push(1,b.w-1);Y.push(1,b.h-1)}
+    b.items.forEach(o=>{if(o===it)return;const q=bItemSize(o);X.push(o.x,o.x+q.w,o.x+q.w/2);Y.push(o.y,o.y+q.h,o.y+q.h/2)});
+    const best=(v,len,T)=>{let r=null;for(const g of T)for(const off of [0,len,len/2]){const dd=g-(v+off);if(Math.abs(dd)<th&&(!r||Math.abs(dd)<Math.abs(r.d)))r={d:dd,g}}return r};
+    const bx=best(nx,s.w,X),by2=best(ny,s.h,Y);return {x:bx?nx+bx.d:Math.round(nx*4)/4,y:by2?ny+by2.d:Math.round(ny*4)/4,gx:bx&&bx.g,gy:by2&&by2.g}};
+  const snX=$('#snX'),snY=$('#snY');
+  st.onpointerdown=e=>{const el=e.target.closest('.it');if(!el){if(bSel){bSel=null;renderBoards()}return}e.preventDefault();const it=b.items.find(x=>x.id===el.dataset.i);bSel=it.id;st.querySelectorAll('.it.sel').forEach(z=>z.classList.remove('sel'));el.classList.add('sel');const x0=e.clientX,y0=e.clientY,ix=it.x,iy=it.y;let moved=false;try{st.setPointerCapture(e.pointerId)}catch(_){}
+    st.onpointermove=ev=>{const dx=(ev.clientX-x0)/k,dy=(ev.clientY-y0)/k;if(Math.abs(dx)+Math.abs(dy)>0.05)moved=true;if(!moved)return;const r=snap(it,ix+dx,iy+dy);it.x=Math.round(r.x*1000)/1000;it.y=Math.round(r.y*1000)/1000;el.style.left=it.x*k+'px';el.style.top=it.y*k+'px';
+      if(r.gx!=null&&r.gx!==false){snX.hidden=false;snX.style.cssText=`left:${r.gx*k-1}px;top:0;width:2px;height:100%`}else snX.hidden=true;
+      if(r.gy!=null&&r.gy!==false){snY.hidden=false;snY.style.cssText=`top:${r.gy*k-1}px;left:0;height:2px;width:100%`}else snY.hidden=true};
+    st.onpointerup=st.onpointercancel=()=>{st.onpointermove=null;st.onpointerup=null;st.onpointercancel=null;snX.hidden=snY.hidden=true;save(p);renderBoards()}};
   box.querySelectorAll('[data-b]').forEach(x=>x.onclick=()=>{p.boards.cur=x.dataset.b;bSel=null;save(p);renderBoards()});
   $('#bNewB').onclick=()=>{const nb={...b,id:uid(),name:'Board '+(p.boards.list.length+1),items:[]};p.boards.list.push(nb);p.boards.cur=nb.id;save(p);renderBoards()};
   $('#bN').onchange=e=>{b.name=e.target.value.trim()||b.name;save(p);renderBoards()};
   $('#bW').onchange=e=>{b.w=Math.max(4,+e.target.value||b.w);save(p);renderBoards()};$('#bH').onchange=e=>{b.h=Math.max(4,+e.target.value||b.h);save(p);renderBoards()};
   $('#bPre').onchange=e=>{if(!e.target.value)return;const [w,h]=e.target.value.split('x').map(Number);b.w=w;b.h=h;save(p);renderBoards()};
   $('#mPlot').onclick=()=>{b.method='plot';save(p);renderBoards()};$('#mTile').onclick=()=>{b.method='tile';save(p);renderBoards()};
+  box.querySelectorAll('[data-or]').forEach(x=>x.onclick=()=>{b.orient=x.dataset.or;save(p);renderBoards()});
+  box.querySelectorAll('[data-gr]').forEach(x=>x.onclick=()=>{b.grid=+x.dataset.gr;save(p);renderBoards()});
+  $('#bGd').onclick=()=>{b.guides=!b.guides;save(p);renderBoards()};$('#bSn').onclick=()=>{b.snap=!b.snap;save(p);renderBoards()};
+  $('#bAddD').onclick=bPicker;
   $('#bM')&&($('#bM').onchange=e=>{b.m=Math.max(0,+e.target.value||0);save(p);renderBoards()});
-  box.querySelectorAll('[data-add]').forEach(x=>x.onclick=()=>{const d=p.drawings.find(y=>y.id===x.dataset.add),dv=bDeliv(p,d);const im=new Image();im.onload=()=>{const it={id:uid(),did:d.id,x:0.5,y:0.5,sc:dv&&dv.scale&&scIn(dv.scale)?Object.keys(SCALES).find(s=>Math.abs(SCALES[s]-scIn(dv.scale))<1e-9)||dv.scale:'NTS',realW:d.realW||0,ntsW:8,asp:im.naturalHeight/im.naturalWidth||0.7};b.items.push(it);bSel=it.id;save(p);renderBoards()};im.src=shown(d).img});
   if(sel){$('#sSc').onchange=e=>{sel.sc=e.target.value;save(p);renderBoards()};$('#sRw')&&($('#sRw').onchange=e=>{sel.realW=Math.max(0,+e.target.value||0);const d=p.drawings.find(x=>x.id===sel.did);if(d&&sel.realW)d.realW=sel.realW;save(p);renderBoards()});
-    $('#sNw')&&($('#sNw').onchange=e=>{sel.ntsW=Math.max(0.5,+e.target.value||sel.ntsW);save(p);renderBoards()});$('#sRm').onclick=()=>{b.items=b.items.filter(x=>x!==sel);bSel=null;save(p);renderBoards()}}
+    $('#sNw')&&($('#sNw').onchange=e=>{sel.ntsW=Math.max(0.5,+e.target.value||sel.ntsW);save(p);renderBoards()});$('#sRm').onclick=()=>{b.items=b.items.filter(x=>x!==sel);bSel=null;save(p);renderBoards()};
+    $('#sCx').onclick=()=>{sel.x=Math.round((b.w-bItemSize(sel).w)/2*1000)/1000;save(p);renderBoards()};$('#sCy').onclick=()=>{sel.y=Math.round((b.h-bItemSize(sel).h)/2*1000)/1000;save(p);renderBoards()}}
   $('#bCopy').onclick=()=>{const tx=bRequest(p,b);(navigator.clipboard?navigator.clipboard.writeText(tx):Promise.reject()).then(()=>toast('Request copied. Paste it in the Studio thread.'),()=>toast('Select the request text and copy it'))};
-  $('#bSave').onclick=()=>saveFile(p.name.replace(/[^A-Za-z0-9_-]+/g,'_')+'_'+b.name.replace(/[^A-Za-z0-9_-]+/g,'_')+'_Request.json',{format:'studio-board-request-1',project:p.name,board:{...b,items:b.items.map(it=>{const d=p.drawings.find(x=>x.id===it.did);return {name:d&&d.name,version:d&&shown(d).label,src:d&&shown(d).src||'',x:it.x,y:it.y,scale:it.sc,realW:it.realW,size:bItemSize(it)}})}});
+  $('#bSave').onclick=()=>saveFile(p.name.replace(/[^A-Za-z0-9_-]+/g,'_')+'_'+b.name.replace(/[^A-Za-z0-9_-]+/g,'_')+'_Request.json',{format:'studio-board-request-1',project:p.name,board:{...b,tiles:b.method==='tile'?bTiles(b):null,items:b.items.map(it=>{const d=p.drawings.find(x=>x.id===it.did);return {name:d&&d.name,version:d&&shown(d).label,src:d&&shown(d).src||'',x:it.x,y:it.y,scale:it.sc,realW:it.realW,size:bItemSize(it)}})}});
+  box.scrollTop=by;if(Math.abs(scrollY-wy)>1)scrollTo(0,wy);
 }
 function bSelPanel(p,b,it){const d=p.drawings.find(x=>x.id===it.did),s=bItemSize(it),k=SCALES[it.sc]??scIn(it.sc);
   return `<div class="bpanel" style="box-shadow:none;background:var(--paper)"><div class="brow2"><b>${esc(d?d.name:'Drawing')}</b>
    <label>Scale <select id="sSc">${Object.keys(SCALES).map(s=>`<option${s===it.sc?' selected':''}>${s}</option>`).join('')}</select></label>
    ${k?`<label>Real width of the image <input type="number" min="0" step="1" id="sRw" value="${it.realW||''}"> ft</label>`:`<label>Width on board <input type="number" min="0.5" step="0.25" id="sNw" value="${it.ntsW}"> in</label>`}
-   <button id="sRm">Take off board</button></div>
+   <button id="sCx">Centre left-right</button><button id="sCy">Centre up-down</button><button id="sRm">Take off board</button></div>
    <div class="note">${k?(it.realW?`At ${it.sc}=1'-0", ${it.realW} ft becomes <b>${inch(s.w)} x ${inch(s.h)}</b> on paper.`:'<span class="scale-bad">Enter the real width (measure the image edge to edge in Rhino) so the size is true to scale.</span>'):'Not to scale (diagram).'}
    ${it._need?` <span class="scale-bad">The deliverable asks for ${esc(it._need)}.</span>`:''}${it._out?' <span class="scale-bad">It runs off the board.</span>':''}</div></div>`}
-function bRequest(p,b){const t=bTiles(b);const L=[`Design file request: ${p.name}, ${b.name}`,`Board ${b.w} x ${b.h} in. ${b.method==='tile'?`Tile on 11 x 17: ${t.n} sheets, ${b.m} in margins, crop marks, 1 in test square.`:'Plot whole board at 100%.'}`,'Drawings (x, y from top-left, in inches):'];
+function bRequest(p,b){const t=bTiles(b);const L=[`Design file request: ${p.name}, ${b.name}`,`Board ${b.w} x ${b.h} in. ${b.method==='tile'?`Tile on 11 x 17 ${t.land?'landscape':'portrait'}: ${t.cols} across x ${t.rows} down = ${t.n} sheets, named A1 (top left; letters down, numbers across), ${b.m} in margins, crop marks, sheet names, 1 in test square on A1.`:'Plot whole board at 100%.'}`,'Drawings (x, y from top-left, in inches):'];
   b.items.forEach(it=>{const d=p.drawings.find(x=>x.id===it.did);if(!d)return;const s=bItemSize(it);L.push(`- ${d.name} (${shown(d).label}) at ${it.sc}${scIn(it.sc)?`=1'-0", real width ${it.realW||'?'} ft`:''} -> ${inch(s.w)} x ${inch(s.h)} at ${inch(it.x)}, ${inch(it.y)}`)});
   if(!b.items.length)L.push('- (no drawings placed yet)');L.push('Add a scale bar to every scaled drawing.');return L.join('\n')}
 // ---------- wire up ----------
