@@ -121,7 +121,7 @@ body.tui #toast{top:58px}@media (max-width:760px){#qb .btn{padding:6px 9px;min-h
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<style>.btn{border-radius:999px!important}select{border-radius:12px!important}aside{border-radius:22px 0 0 0}#qb .btn,#nud .btn{border-radius:999px!important}#toast{border-radius:999px!important}</style><script src="editor-shim.js"></script><script>window.SYNC_PILL_CSS=";bottom:max(58px,env(safe-area-inset-bottom,0px))"</script><script src="sync.js"></script>
+<style>.btn{border-radius:999px!important}select{border-radius:12px!important}aside{border-radius:22px 0 0 0}#qb .btn,#nud .btn{border-radius:999px!important}#toast{border-radius:999px!important}</style><script src="editor-shim.js"></script><script>window.SYNC_PILL_CSS=";bottom:max(58px,env(safe-area-inset-bottom,0px))"</script><script src="sync.js"></script><script src="condense.js"></script>
 <script>
 (()=>{
 "use strict";
@@ -450,7 +450,7 @@ function hatchFill(P,k){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of P){x0=M
   else{while((x1-x0)*(y1-y0)/(sp*sp)>9000)sp*=1.5;const r=px(1.1);let row=0;for(let y=Math.ceil(y0/sp)*sp;y<=y1;y+=sp,row++)for(let x=Math.ceil(x0/sp)*sp+(row%2?sp/2:0);x<=x1;x+=sp){ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,7)}ctx.fill()}
   ctx.restore()}
 function path(P,close){ctx.beginPath();P.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));if(close)ctx.closePath()}
-function label(txt,p,o={}){const s=w2s(p);ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font=(o.w||500)+' '+(o.size||11)+'px Inter,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.strokeText(txt,s[0],s[1]);ctx.fillStyle=o.color||C.note;ctx.fillText(txt,s[0],s[1]);ctx.restore()}
+function label(txt,p,o={}){if(window.HIDE_LABELS&&!o.keep)return;const s=w2s(p);ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font=(o.w||500)+' '+(o.size||11)+'px Inter,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.strokeText(txt,s[0],s[1]);ctx.fillStyle=o.color||C.note;ctx.fillText(txt,s[0],s[1]);ctx.restore()}
 function dim(p0,p1,offPx,txt,set){const a=w2s(p0),b=w2s(p1),v=[b[0]-a[0],b[1]-a[1]],l=Math.hypot(v[0],v[1]);if(l<2)return;const u=[v[0]/l,v[1]/l],n=[-u[1],u[0]];const A=[a[0]+n[0]*offPx,a[1]+n[1]*offPx],Bp=[b[0]+n[0]*offPx,b[1]+n[1]*offPx];
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.strokeStyle=C.accent;ctx.fillStyle=C.accent;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(Bp[0],Bp[1]);
   if(offPx){ctx.moveTo(a[0],a[1]);ctx.lineTo(A[0]+n[0]*4*Math.sign(offPx),A[1]+n[1]*4*Math.sign(offPx));ctx.moveTo(b[0],b[1]);ctx.lineTo(Bp[0]+n[0]*4*Math.sign(offPx),Bp[1]+n[1]*4*Math.sign(offPx))}
@@ -551,7 +551,7 @@ function render(){raf=0;dimHits=[];for(const B of BL)derive(B);{const dn=documen
   for(const B of VB)if(B.site){ctx.fillStyle='#f4f3ef';ctx.fill(B.extPath)}
   if(!solo&&CURB.length){ctx.save();ctx.fillStyle=opts.dwg?'#f3f3f3':'#eeedf2';for(const P of SWALK){path(P,true);ctx.fill()}ctx.lineJoin='round';ctx.lineCap='butt';for(const P of CURB){path(P);ctx.strokeStyle=opts.dwg?'#bdbdbd':'#c4c2cf';ctx.lineWidth=.5;ctx.stroke();ctx.strokeStyle=C.ink;ctx.lineWidth=px(1.3);ctx.stroke()}ctx.restore();
     if(view.k>1.6)for(const P of CURB){const L=plen(P);for(const t of[.2,.5,.8]){const q=pAt(P,L*t);label('CURB',add(q.p,mul(perp(q.d),-2.2)),{size:9,color:C.note})}}}
-  if(!solo){ctx.fillStyle=LEVEL==='G'?'#ece5d8':C.web;for(const P of WEB){path(P,true);ctx.fill()}ctx.fillStyle=C.gath;for(const P of GATH){path(P,true);ctx.fill()}}
+  if(!solo&&!window.LAYOUT_VIEW){ctx.fillStyle=LEVEL==='G'?'#ece5d8':C.web;for(const P of WEB){path(P,true);ctx.fill()}ctx.fillStyle=C.gath;for(const P of GATH){path(P,true);ctx.fill()}}
   const selKey=new Set(sel.map(q=>q.b+q.k+q.id)),hk=hover?hover.b+hover.k+hover.id:'';
   const drawW=(B,bi,w)=>{const WP=wallPoly(w);if(w.t==='balcony'){ctx.lineCap='butt';path(WP);ctx.strokeStyle=C.glassEdge;ctx.lineWidth=w.th+px(2.4);ctx.stroke();ctx.strokeStyle=C.glass;ctx.lineWidth=w.th;ctx.stroke();ctx.strokeStyle='#5c6066';ctx.lineWidth=px(1.4);ctx.stroke();ctx.lineCap='square'}
       else if(w.t==='ref'){ctx.save();ctx.lineCap='butt';let Q=WP;if(!w.m){const u=unit(sub(w.b,w.a)),ex=Math.max(1.5,px(14));Q=[sub(w.a,mul(u,ex)),add(w.b,mul(u,ex))]}path(Q);ctx.setLineDash([px(9),px(5)]);ctx.strokeStyle='#2e9e5b';ctx.lineWidth=px(1.3);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#2e9e5b';for(const q of[w.a,w.b]){ctx.beginPath();ctx.arc(q[0],q[1],px(2.6),0,7);ctx.fill()}ctx.restore()}
@@ -603,7 +603,7 @@ function render(){raf=0;dimHits=[];for(const B of BL)derive(B);{const dn=documen
   if(LEVEL!=='G'&&FLOOR!=='L2'){ctx.save();for(const P of GATH){path(P,true);ctx.fillStyle='rgba(120,160,90,.16)';ctx.fill();ctx.strokeStyle='#5f8a3c';ctx.lineWidth=px(1.6);ctx.setLineDash([px(7),px(5)]);ctx.stroke()}ctx.restore()}
   VB.forEach(B=>{if(B.site)return;if(view.k<5.5){if(LEVEL!=='G')label((B.done?'✓ ':'')+(B.name||B.id),B.cen,{size:12,w:600})}else if(opts.rooms)for(const r of B.rooms){if(r.k==='closet'||r.k==='wd')continue;let x=0,y=0;for(const p of r.p){x+=p[0];y+=p[1]}if(FLOOR!=='L2'&&B.ext&&!inPoly(B.ext,[x/r.p.length,y/r.p.length]))continue;label(r.n,[x/r.p.length,y/r.p.length],{size:10})}
     if(opts.alldims&&view.k>7)for(const w of B.walls){const L=plen(wallPoly(w));if(L*view.k>46)label(fmt(L),add(wallMid(w),mul(perp(unit(sub(w.b,w.a))),px(11)+w.th/2)),{size:9.5,color:C.accent})}});
-  labelHits=[];ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.textBaseline='middle';VB.forEach((B,bi)=>{for(const l of B.labels){const s=w2s(l.c);if(s[0]<-200||s[1]<-100||s[0]>Wd+200||s[1]>Hd+100)continue;const a=l.area?roomArea(B,l):null,lines=[l.txt||'LABEL'];if(l.area)lines.push(a===null?'click inside a room':Math.round(a).toLocaleString('en-US')+' sf');
+  labelHits=[];ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.textBaseline='middle';VB.forEach((B,bi)=>{if(window.HIDE_LABELS)return;for(const l of B.labels){const s=w2s(l.c);if(s[0]<-200||s[1]<-100||s[0]>Wd+200||s[1]>Hd+100)continue;const a=l.area?roomArea(B,l):null,lines=[l.txt||'LABEL'];if(l.area)lines.push(a===null?'click inside a room':Math.round(a).toLocaleString('en-US')+' sf');
       ctx.font='600 11.5px Inter,system-ui,sans-serif';let tw=0;for(const t of lines)tw=Math.max(tw,ctx.measureText(t).width);const w=tw+12,h=lines.length*15+6,x=s[0]-w/2,y=s[1]-h/2,on=selKey.has(bi+'l'+l.id)||hk===bi+'l'+l.id;
       ctx.fillStyle='rgba(255,255,255,.88)';ctx.fillRect(x,y,w,h);if(on){ctx.strokeStyle=C.accent;ctx.lineWidth=1.4;ctx.strokeRect(x,y,w,h)}
       lines.forEach((t,i)=>{ctx.font=(i?'500 11px':'600 11.5px')+' Inter,system-ui,sans-serif';ctx.fillStyle=i?C.note:C.ink;ctx.fillText(t,s[0],y+3+7.5+i*15)});labelHits.push({b:bi,id:l.id,x,y,w,h})}});ctx.restore();

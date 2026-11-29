@@ -1,6 +1,6 @@
 // Offline: keep the app files on the device. Your drawings live in IndexedDB and are never touched by this file.
-const V='studio-v9';
-const FILES=['./','./index.html','./editor.html','./editor-shim.js','./sync.js','./manifest.webmanifest','./icon-192.png','./icon-512.png',
+const V='studio-v10';
+const FILES=['./','./index.html','./editor.html','./editor-shim.js','./sync.js','./condense.js','./manifest.webmanifest','./icon-192.png','./icon-512.png',
  'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js','https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>Promise.all(FILES.map(f=>c.add(new Request(f,{mode:f.startsWith('http')?'no-cors':'same-origin'})).catch(()=>{})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
