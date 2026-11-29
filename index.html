@@ -177,6 +177,22 @@ button.st{cursor:pointer;padding:4px 12px}button.st:not(.ok)::before{content:"";
 .tray{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
 .tray button{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:14px;padding:6px;width:104px;min-height:0;font-size:11px}
 .tray img{width:90px;height:60px;object-fit:contain;background:var(--paper);border-radius:8px}
+
+/* dark mode (toggle, saved per device) */
+body[data-dark]{--bg:#141416;--bg2:#141416;--card:#1f1f23;--paper:#2a2a30;--ink:#ececef;--mute:#a3a3ad;--line:#34343b;--edge:#45454e;--glass:rgba(31,31,35,.82);--shadow:0 6px 24px rgba(0,0,0,.45),0 1px 3px rgba(0,0,0,.4);--editSoft:#25304a;--edit:#8fb0f0;color-scheme:dark}
+body[data-dark][data-look=mono]{--lnFill:#d9d9de;--lnEdge:#d9d9de;--pillBg:#ececef;--pillInk:#141416;--ring:#ececef;--ringEd:#ececef;--gc:rgba(255,255,255,.04);background-color:#141416;background-image:linear-gradient(var(--gc) 1px,transparent 1px),linear-gradient(90deg,var(--gc) 1px,transparent 1px),linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px)}
+body[data-dark] button.pri,body[data-dark] button.on,body[data-dark][data-look=mono] button.pri,body[data-dark][data-look=mono] #bMore{background:#ececef;color:#141416;border-color:#ececef}
+body[data-dark] .seg button.on{background:#3a3a42;color:#fff}
+body[data-dark][data-look=mono] #mapIn .card img{box-shadow:0 0 0 3px #ececef,0 0 0 9px #141416,0 0 0 11px var(--gk),var(--shadow)}
+body[data-dark] #mapIn .card img,body[data-dark] .card img,body[data-dark] .thumbs .th img,body[data-dark] .tray img,body[data-dark] .ver img{background:#fff}
+body[data-dark] .hubc{background:#ececef;color:#141416}
+body[data-dark][data-look=mono] .tag{background:rgba(20,20,22,.85);color:#ececef}
+body[data-dark] .cs{background:#3a3f1c;color:#e9efb7}
+body[data-dark] .st.ok{background:#22351c;color:#b9e0a8;border-color:#35512b}
+body[data-dark] .nbadge{border-color:#141416}
+body[data-dark] .bstage{border-color:#ececef}
+body[data-dark] .glabel{color:#c9c9d1}
+
 @media (max-width:640px){.sheet{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:85%}.top{padding:10px 12px}.bar{margin-left:0}}
 @media (prefers-reduced-motion:no-preference){.card{transition:transform .18s,box-shadow .18s}.grid .card:hover{transform:translateY(-3px)}#mapIn .card:hover img{transform:scale(1.04)}#mapIn .card img{transition:transform .18s}}
 </style>
@@ -190,7 +206,7 @@ button.st{cursor:pointer;padding:4px 12px}button.st:not(.ok)::before{content:"";
     <select id="psel" aria-label="Project"></select>
     <div class="seg"><button id="bMap" class="on">Map</button><button id="bShelf">Shelf</button><button id="bDlv">Deliverables</button><button id="bBrd">Boards</button></div>
     <button id="bAdd" class="pri">+ Add drawing</button>
-    <button id="bNew">New project</button><button id="bMore">&#9776; Project file</button>
+    <button id="bDark">Dark</button><button id="bNew">New project</button><button id="bMore">&#9776; Project file</button>
   </div>
 </div>
 <main>
@@ -214,6 +230,7 @@ function all(){return new Promise(r=>{if(!DB)return r([]);try{const q=DB.transac
 function save(p){p.saved=Date.now();if(!DB)return;try{DB.transaction('p','readwrite').objectStore('p').put(p)}catch(e){toast('Could not save on this device')}}
 try{const k=localStorage.getItem('hub:view');if(k)S.view=k}catch(e){}
 let LOOK='soft';try{LOOK=new URLSearchParams(location.search).get('look')||localStorage.getItem('hub:look')||'mono'}catch(e){}document.body.dataset.look=LOOK;
+{let dk=null;try{dk=localStorage.getItem('hub:dark')}catch(e){}if(dk===null)dk=matchMedia('(prefers-color-scheme: dark)').matches?'1':'0';if(dk==='1')document.body.dataset.dark='1'}
 function seedProject(){
   let seed=[];try{seed=JSON.parse($('#seed').textContent)}catch(e){}
   const t=Date.now();
@@ -266,7 +283,7 @@ function openSheet(id){
    ${(d.notes||[]).length?`<div class="notes">${d.notes.map((n,i)=>`<div class="nrow${n.done?' done':''}" id="nr${i}"><span class="pin sm">${i+1}</span><textarea data-n="${i}" rows="2" aria-label="Note ${i+1}">${esc(n.text)}</textarea><label class="nd"><input type="checkbox" data-d="${i}"${n.done?' checked':''}> done</label></div>`).join('')}</div>`:''}
    <label class="note" for="gnote">Notes for the whole drawing</label><textarea id="gnote" rows="3" placeholder="Reminders for this drawing">${esc(d.memo||'')}</textarea>
    <div class="acts">
-    ${ed?'<button class="pri" id="sEd">Open in plan editor</button>':''}
+    ${ed?`<button class="pri" id="sEd">Open in plan editor${p.links&&p.links.editor&&(p.links.editor[d.floor]||p.links.editor.any)?' &#8599;':''}</button>`:''}
     <button id="sCh">${d.chosen===v.id?'Chosen &#10003;':'Mark '+esc(v.label)+' as chosen'}</button>
     <button id="sAdd">Add new version</button>
     <button id="sIll">To Illustrator (layers)</button>
@@ -286,7 +303,7 @@ function openSheet(id){
   $('#gnote').oninput=()=>{d.memo=$('#gnote').value;clearTimeout(window._gt);window._gt=setTimeout(()=>{save(p);render()},400)};
   $('#sCh').onclick=()=>{d.chosen=d.chosen===v.id?null:v.id;save(p);render();openSheet(id)};
   $('#sAdd').onclick=()=>addFile(img=>{const n='v'+(d.versions.length+1);d.versions.push({id:uid(),label:n,date:Date.now(),img});pick=null;save(p);render();openSheet(id);toast(n+' added')});
-  $('#sEd')&&($('#sEd').onclick=()=>{if(!p.start){toast('Add a plan start file first (Project file button)');return}location.href='editor.html?p='+encodeURIComponent(p.id)+(d.floor?'&f='+d.floor:'')});
+  $('#sEd')&&($('#sEd').onclick=()=>{const L=p.links&&p.links.editor;const u=L&&(L[d.floor]||(d.group==='unit'?L.unit:null)||L.any);if(u){window.open(u,'_blank','noopener');return}if(!p.start){toast('Add a plan start file first (Project file button)');return}location.href='editor.html?p='+encodeURIComponent(p.id)+(d.floor?'&f='+d.floor:'')});
   $('#sIll').onclick=()=>toast('Layered Illustrator export comes in a later step');
   $('#sRh').onclick=()=>toast('Rhino export comes with the Rhino scripts step');
   $('#sRen').onclick=()=>{const b=$('#sheet .body');b.insertAdjacentHTML('afterbegin',`<div class="form"><label>New name<input type="text" id="rn" value="${esc(d.name)}"></label><button class="pri" id="rnOk">Save name</button></div>`);$('#rn').focus();$('#rnOk').onclick=()=>{d.name=$('#rn').value.trim()||d.name;save(p);render();openSheet(id)}};
@@ -331,12 +348,14 @@ async function applyStart(p,st){
 }
 function projectSheet(){const p=cur();
   $('#sheet').innerHTML=`<header><h3>Project file</h3><button id="sx">Close</button></header><div class="body">
-   <div class="form"><b>Plan start</b><p class="note">${p.start?'This project has a plan start. Plans open in the plan editor.':'No plan start yet. Add the start file made from your Rhino model, and Ground, Level 1, 2 and 3 appear on the map.'}</p><button class="pri" id="fStart">${p.start?'Replace plan start file':'Add plan start file'}</button></div>
+   <div class="form"><b>Project name</b><input type="text" id="fName" value="${esc(p.name)}" aria-label="Project name"><button id="fNameOk">Rename project</button></div><div class="form"><b>Plan start</b><p class="note">${p.start?'This project has a plan start. Plans open in the plan editor.':'No plan start yet. Add the start file made from your Rhino model, and Ground, Level 1, 2 and 3 appear on the map.'}</p><button class="pri" id="fStart">${p.start?'Replace plan start file':'Add plan start file'}</button></div>
    <div class="form"><b>Backup</b><p class="note">Saves this whole project (drawings, versions, plan edits) as one file. Keep it in OneDrive. It is also how you move a project between iPad and laptop.</p><button id="fSave">Save project file</button><button id="fOpen">Open a project file</button></div>
-   <div class="form"><b>Drawings pack</b><p class="note">Adds a set of finished drawings (diagrams, sections, renders). A drawing with the same name gets a new version, nothing is replaced.</p><button id="fPack">Add drawings pack</button></div></div>`;
+   ${p.links&&p.links.editor?`<div class="form"><b>Linked plan editor</b><p class="note">Plan bubbles open your linked editor instead of the one inside this app.</p><button id="fUnlink">Use the app's own editor again</button></div>`:''}<div class="form"><b>Drawings pack</b><p class="note">Adds a set of finished drawings (diagrams, sections, renders). A drawing with the same name gets a new version, nothing is replaced.</p><button id="fPack">Add drawings pack</button></div></div>`;
   $('#sheet').hidden=false;$('#sx').onclick=()=>$('#sheet').hidden=true;
+  $('#fNameOk').onclick=()=>{const v=$('#fName').value.trim();if(!v)return;p.name=v;p.example=false;save(p);render();toast('Renamed to '+v)};
+  $('#fUnlink')&&($('#fUnlink').onclick=()=>{p.links_off=p.links;delete p.links;save(p);projectSheet();toast('Plans open the app editor again')});
   $('#fStart').onclick=()=>pickJSON(st=>{if(st.format!=='studio-start-1'||!st.d0){toast('That is not a plan start file');return}$('#sheet').hidden=true;applyStart(p,st)});
-  $('#fPack').onclick=()=>pickJSON(pk=>{if(pk.format!=='studio-drawings-1'||!Array.isArray(pk.drawings)){toast('That is not a drawings pack');return}let nNew=0,nVer=0;
+  $('#fPack').onclick=()=>pickJSON(pk=>{if(pk.format==='studio-links-1'&&pk.editor){p.links=p.links||{};p.links.editor={...(p.links.editor||{}),...pk.editor};save(p);$('#sheet').hidden=true;render();if(pk.rename)p.name=pk.rename;save(p);render();toast('Plans now open your linked plan editor'+(pk.rename?', project renamed':''));return}if(pk.format!=='studio-drawings-1'||!Array.isArray(pk.drawings)){toast('That is not a drawings pack');return}let nNew=0,nVer=0;
     for(const x of pk.drawings){if(!x.img)continue;let d=x.floor?p.drawings.find(y=>y.floor===x.floor&&!y.archived):p.drawings.find(y=>y.name===x.name&&!y.archived);const v={id:uid(),label:x.label||'v1',date:x.date||Date.now(),img:x.img,src:x.src||''};
       if(d){if(d.versions.some(y=>y.img===x.img))continue;d.versions.push(v);nVer++}else{p.drawings.push({id:uid(),name:x.name,group:x.group||'diagram',floor:x.floor||undefined,versions:[v],chosen:null});nNew++}}
     save(p);$('#sheet').hidden=true;render();toast(nNew+' new drawings, '+nVer+' new versions')});
@@ -494,6 +513,7 @@ $('#bMap').onclick=()=>{S.view='map';try{localStorage.setItem('hub:view','map')}
 $('#bShelf').onclick=()=>{S.view='shelf';try{localStorage.setItem('hub:view','shelf')}catch(e){}render()};
 $('#bBrd').onclick=()=>{S.view='brd';try{localStorage.setItem('hub:view','brd')}catch(e){}render()};
 $('#bDlv').onclick=()=>{S.view='dlv';try{localStorage.setItem('hub:view','dlv')}catch(e){}render()};
+$('#bDark').onclick=()=>{const on=!document.body.dataset.dark;if(on)document.body.dataset.dark='1';else delete document.body.dataset.dark;try{localStorage.setItem('hub:dark',on?'1':'0')}catch(e){}$('#bDark').textContent=on?'Light':'Dark'};$('#bDark').textContent=document.body.dataset.dark?'Light':'Dark';
 $('#bAdd').onclick=addDrawing;$('#bNew').onclick=newProject;$('#bMore').onclick=projectSheet;
 $('#psel').onchange=e=>{S.cur=e.target.value;try{localStorage.setItem('hub:cur',S.cur)}catch(e){}$('#map').dataset.c='';render()};
 addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(render,150)});
