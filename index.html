@@ -102,6 +102,26 @@ body[data-look=mono] button.pri{background:#2a2a2e;border-color:#2a2a2e;box-shad
 body[data-look=pastel] button.pri{background:#6c5fc7;border-color:#6c5fc7}
 body[data-look] #bMore{background:var(--lnFill);color:var(--pillInk)}body[data-look=mono] #bMore{background:#2a2a2e;color:#fff}
 body[data-look] .glabel{display:none}
+
+/* architectural mono: drafting grid, black linework, one clean colour per drawing type */
+body[data-look=mono]{--gc:rgba(42,42,46,.05);background-color:#fbfbfa;background-image:linear-gradient(var(--gc) 1px,transparent 1px),linear-gradient(90deg,var(--gc) 1px,transparent 1px),linear-gradient(rgba(42,42,46,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(42,42,46,.08) 1px,transparent 1px);background-size:24px 24px,24px 24px,120px 120px,120px 120px}
+.card{--gk:#2a2a2e}
+.g-plan{--gk:#3f5fa8}.g-unit{--gk:#7563c4}.g-diagram{--gk:#2f8f86}.g-section{--gk:#a07c1e}.g-elevation{--gk:#5f8f4f}.g-render{--gk:#9a4f7a}.g-model{--gk:#4f7fd0}.g-other{--gk:#6d6d75}
+body[data-look=mono] #mapIn .card .t{background:var(--gk);color:#fff}
+body[data-look=mono] #mapIn .card img{box-shadow:0 0 0 3px #2a2a2e,0 0 0 9px #fff,0 0 0 11px var(--gk),var(--shadow)}
+body[data-look=mono] #mapIn .card .v,body[data-look=mono] #mapIn .card .v b{color:var(--gk)}
+body[data-look=mono] .grid .card{border-top:6px solid var(--gk)}
+body[data-look=mono] .tag{background:rgba(255,255,255,.9);color:#2a2a2e}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--mute);align-items:center}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+body:not([data-look=mono]) .legend{display:none}
+
+.pinwrap{position:relative;line-height:0}.pinwrap.adding{cursor:crosshair}.pinwrap.adding .big{outline:3px dashed var(--edit);outline-offset:2px}
+.pin{position:absolute;transform:translate(-50%,-100%);min-width:28px;height:28px;min-height:28px;padding:0 6px;border-radius:14px 14px 14px 2px;background:#e8b730;color:#2a2a2e;border:2px solid #2a2a2e;font-weight:700;font-size:13px;line-height:1;box-shadow:var(--shadow)}
+.pin.done{background:#cfcfd4;opacity:.75}.pin.sm{position:static;transform:none;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.notes{display:flex;flex-direction:column;gap:8px}.nrow{display:flex;gap:8px;align-items:flex-start}.nrow textarea,#gnote{flex:1;min-width:0;font:inherit;font-size:14px;border:1px solid var(--edge);border-radius:12px;padding:8px 10px;background:var(--card);color:var(--ink);resize:vertical}
+.nrow.done textarea{text-decoration:line-through;color:var(--mute)}.nd{font-size:12px;color:var(--mute);display:flex;gap:4px;align-items:center;white-space:nowrap;padding-top:8px}
+.card{position:relative}.nbadge{position:absolute;top:6px;right:10px;min-width:24px;height:24px;border-radius:12px;background:#e8b730;color:#2a2a2e;border:2px solid #2a2a2e;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px;z-index:2}
+#mapIn .card .nbadge{top:0;right:22px}
 @media (max-width:640px){.sheet{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:85%}.top{padding:10px 12px}.bar{margin-left:0}}
 @media (prefers-reduced-motion:no-preference){.card{transition:transform .18s,box-shadow .18s}.grid .card:hover{transform:translateY(-3px)}#mapIn .card:hover img{transform:scale(1.04)}#mapIn .card img{transition:transform .18s}}
 </style>
@@ -110,6 +130,7 @@ body[data-look] .glabel{display:none}
 <div class="top">
   <h1 id="pname">Project</h1>
   <span class="sub" id="psub"></span>
+  <span class="legend" id="legend"></span>
   <div class="bar">
     <select id="psel" aria-label="Project"></select>
     <div class="seg"><button id="bMap" class="on">Map</button><button id="bShelf">Shelf</button></div>
@@ -135,7 +156,7 @@ function openDB(){return new Promise(r=>{try{const q=indexedDB.open('studioHub',
 function all(){return new Promise(r=>{if(!DB)return r([]);try{const q=DB.transaction('p').objectStore('p').getAll();q.onsuccess=()=>r(q.result||[]);q.onerror=()=>r([])}catch(e){r([])}})}
 function save(p){p.saved=Date.now();if(!DB)return;try{DB.transaction('p','readwrite').objectStore('p').put(p)}catch(e){toast('Could not save on this device')}}
 try{const k=localStorage.getItem('hub:view');if(k)S.view=k}catch(e){}
-let LOOK='soft';try{LOOK=new URLSearchParams(location.search).get('look')||localStorage.getItem('hub:look')||'soft'}catch(e){}document.body.dataset.look=LOOK;
+let LOOK='soft';try{LOOK=new URLSearchParams(location.search).get('look')||localStorage.getItem('hub:look')||'mono'}catch(e){}document.body.dataset.look=LOOK;
 function seedProject(){
   let seed=[];try{seed=JSON.parse($('#seed').textContent)}catch(e){}
   const t=Date.now();
@@ -148,11 +169,12 @@ function fmt(t){const d=new Date(t);return d.toLocaleDateString(undefined,{month
 // ---------- render ----------
 function cardHTML(d){
   const v=shown(d),ed=GROUPS[d.group]?.ed;const ch=d.chosen&&v.id===d.chosen;
-  return `<div class="card${ed?' ed':''}" tabindex="0" data-id="${d.id}"><img alt="" src="${v.img}"><div class="t">${esc(d.name)}<span class="tag${ch?'':' l'}">${ch?'chosen':'latest'}</span></div><div class="v">${ed?'<b>&#9998; plan editor</b> &middot; ':''}${esc(v.label)}${d.versions.length>1?' &middot; '+d.versions.length+' versions':''}</div></div>`}
+  return `<div class="card${ed?' ed':''} g-${d.group}" tabindex="0" data-id="${d.id}"><img alt="" src="${v.img}">${(()=>{const n=(d.notes||[]).filter(x=>!x.done).length+(d.memo&&d.memo.trim()?1:0);return n?`<span class="nbadge" title="${n} open note${n>1?'s':''}">${n}</span>`:''})()}<div class="t">${esc(d.name)}<span class="tag${ch?'':' l'}">${ch?'chosen':'latest'}</span></div><div class="v">${ed?'<b>&#9998; plan editor</b> &middot; ':''}${esc(v.label)}${d.versions.length>1?' &middot; '+d.versions.length+' versions':''}</div></div>`}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function render(){
   const p=cur();if(!p)return;
   $('#pname').textContent=p.name;
+  {const used=[...new Set(p.drawings.filter(d=>!d.archived).map(d=>d.group))];$('#legend').innerHTML=used.map(g=>`<span class="g-${g}"><i style="background:var(--gk)"></i>${GROUPS[g]?.n||g}</span>`).join('')}
   $('#psub').innerHTML=(p.example?'<span class="example">Example data</span> ':'')+p.drawings.length+' drawings &middot; saved on this device';
   $('#psel').innerHTML=S.projects.map(x=>`<option value="${x.id}"${x.id===p.id?' selected':''}>${esc(x.name)}</option>`).join('');
   $('#bMap').classList.toggle('on',S.view==='map');$('#bShelf').classList.toggle('on',S.view==='shelf');
@@ -177,12 +199,15 @@ function render(){
   if(m.scrollWidth>m.clientWidth&&!m.dataset.c){m.scrollLeft=(m.scrollWidth-m.clientWidth)/2;m.dataset.c=1}
 }
 // ---------- detail sheet ----------
-let open=null,pick=null;
+let open=null,pick=null,noteMode=false;
 function openSheet(id){
   const p=cur(),d=p.drawings.find(x=>x.id===id);if(!d)return;open=id;pick=pick&&d.versions.some(v=>v.id===pick)?pick:shown(d).id;
   const v=d.versions.find(x=>x.id===pick),ed=GROUPS[d.group]?.ed;
   $('#sheet').innerHTML=`<header><h3>${esc(d.name)}</h3><button id="sx" aria-label="Close">Close</button></header><div class="body">
-   <img class="big" alt="${esc(d.name)} ${esc(v.label)}" src="${v.img}">
+   <div class="pinwrap${noteMode?' adding':''}" id="pw"><img class="big" alt="${esc(d.name)} ${esc(v.label)}" src="${v.img}">${(d.notes||[]).map((n,i)=>`<button class="pin${n.done?' done':''}" style="left:${n.x*100}%;top:${n.y*100}%" data-n="${i}" aria-label="Note ${i+1}">${i+1}</button>`).join('')}</div>
+   <div class="acts"><button id="sNote" class="${noteMode?'on':''}">${noteMode?'Tap the drawing where the note goes':'+ Add a note on the drawing'}</button></div>
+   ${(d.notes||[]).length?`<div class="notes">${d.notes.map((n,i)=>`<div class="nrow${n.done?' done':''}" id="nr${i}"><span class="pin sm">${i+1}</span><textarea data-n="${i}" rows="2" aria-label="Note ${i+1}">${esc(n.text)}</textarea><label class="nd"><input type="checkbox" data-d="${i}"${n.done?' checked':''}> done</label></div>`).join('')}</div>`:''}
+   <label class="note" for="gnote">Notes for the whole drawing</label><textarea id="gnote" rows="3" placeholder="Reminders for this drawing">${esc(d.memo||'')}</textarea>
    <div class="acts">
     ${ed?'<button class="pri" id="sEd">Open in plan editor</button>':''}
     <button id="sCh">${d.chosen===v.id?'Chosen &#10003;':'Mark '+esc(v.label)+' as chosen'}</button>
@@ -194,7 +219,14 @@ function openSheet(id){
    <div class="acts"><button id="sRen">Rename</button><button id="sArc">Hide from hub</button></div>
    <p class="note">${d.chosen?'The hub shows the chosen version.':'No version chosen, so the hub shows the latest.'}</p></div>`;
   $('#sheet').hidden=false;
-  $('#sx').onclick=()=>{$('#sheet').hidden=true;open=null;pick=null};
+  $('#sx').onclick=()=>{$('#sheet').hidden=true;open=null;pick=null;noteMode=false};
+  $('#sNote').onclick=()=>{noteMode=!noteMode;openSheet(id)};
+  $('#pw').onclick=e=>{const pin=e.target.closest('.pin');if(pin){const r=$('#nr'+pin.dataset.n);if(r){r.scrollIntoView({block:'nearest'});r.querySelector('textarea').focus()}return}
+    if(!noteMode)return;const img=$('#pw img'),b=img.getBoundingClientRect();const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;if(x<0||x>1||y<0||y>1)return;
+    d.notes=d.notes||[];d.notes.push({x,y,text:'',done:false,t:Date.now()});noteMode=false;save(p);render();openSheet(id);const ta=$('#nr'+(d.notes.length-1)+' textarea');ta&&ta.focus()};
+  $('#sheet').querySelectorAll('.notes textarea').forEach(t=>t.oninput=()=>{d.notes[+t.dataset.n].text=t.value;clearTimeout(window._nt);window._nt=setTimeout(()=>save(p),400)});
+  $('#sheet').querySelectorAll('.notes input[type=checkbox]').forEach(c=>c.onchange=()=>{d.notes[+c.dataset.d].done=c.checked;save(p);render();openSheet(id)});
+  $('#gnote').oninput=()=>{d.memo=$('#gnote').value;clearTimeout(window._gt);window._gt=setTimeout(()=>{save(p);render()},400)};
   $('#sCh').onclick=()=>{d.chosen=d.chosen===v.id?null:v.id;save(p);render();openSheet(id)};
   $('#sAdd').onclick=()=>addFile(img=>{const n='v'+(d.versions.length+1);d.versions.push({id:uid(),label:n,date:Date.now(),img});pick=null;save(p);render();openSheet(id);toast(n+' added')});
   $('#sEd')&&($('#sEd').onclick=()=>{if(!p.start){toast('Add a plan start file first (Project file button)');return}location.href='editor.html?p='+encodeURIComponent(p.id)+(d.floor?'&f='+d.floor:'')});
@@ -243,9 +275,14 @@ async function applyStart(p,st){
 function projectSheet(){const p=cur();
   $('#sheet').innerHTML=`<header><h3>Project file</h3><button id="sx">Close</button></header><div class="body">
    <div class="form"><b>Plan start</b><p class="note">${p.start?'This project has a plan start. Plans open in the plan editor.':'No plan start yet. Add the start file made from your Rhino model, and Ground, Level 1, 2 and 3 appear on the map.'}</p><button class="pri" id="fStart">${p.start?'Replace plan start file':'Add plan start file'}</button></div>
-   <div class="form"><b>Backup</b><p class="note">Saves this whole project (drawings, versions, plan edits) as one file. Keep it in OneDrive. It is also how you move a project between iPad and laptop.</p><button id="fSave">Save project file</button><button id="fOpen">Open a project file</button></div></div>`;
+   <div class="form"><b>Backup</b><p class="note">Saves this whole project (drawings, versions, plan edits) as one file. Keep it in OneDrive. It is also how you move a project between iPad and laptop.</p><button id="fSave">Save project file</button><button id="fOpen">Open a project file</button></div>
+   <div class="form"><b>Drawings pack</b><p class="note">Adds a set of finished drawings (diagrams, sections, renders). A drawing with the same name gets a new version, nothing is replaced.</p><button id="fPack">Add drawings pack</button></div></div>`;
   $('#sheet').hidden=false;$('#sx').onclick=()=>$('#sheet').hidden=true;
   $('#fStart').onclick=()=>pickJSON(st=>{if(st.format!=='studio-start-1'||!st.d0){toast('That is not a plan start file');return}$('#sheet').hidden=true;applyStart(p,st)});
+  $('#fPack').onclick=()=>pickJSON(pk=>{if(pk.format!=='studio-drawings-1'||!Array.isArray(pk.drawings)){toast('That is not a drawings pack');return}let nNew=0,nVer=0;
+    for(const x of pk.drawings){if(!x.img)continue;let d=p.drawings.find(y=>y.name===x.name&&!y.archived);const v={id:uid(),label:x.label||'v1',date:x.date||Date.now(),img:x.img,src:x.src||''};
+      if(d){if(d.versions.some(y=>y.img===x.img))continue;d.versions.push(v);nVer++}else{p.drawings.push({id:uid(),name:x.name,group:x.group||'diagram',versions:[v],chosen:null});nNew++}}
+    save(p);$('#sheet').hidden=true;render();toast(nNew+' new drawings, '+nVer+' new versions')});
   $('#fSave').onclick=async()=>{const docs=(await idbAll('docs')).filter(r=>r.pid===p.id);const stamp=new Date().toISOString().slice(0,16).replace(/[-:T]/g,'');saveFile(p.name.replace(/[^A-Za-z0-9_-]+/g,'_')+'_Project_'+stamp+'.json',{format:'studio-project-1',saved:Date.now(),project:p,docs});toast('Project file saved')};
   $('#fOpen').onclick=()=>pickJSON(async f=>{if(f.format!=='studio-project-1'||!f.project){toast('That is not a project file');return}const q=f.project;const old=q.id;if(S.projects.some(x=>x.id===q.id)){q.id=uid();q.name+=' (opened copy)'}
     for(const r of f.docs||[]){await idbPut('docs',{...r,k:q.id+'/'+r.c+'/'+r.id,pid:q.id})}S.projects.push(q);S.cur=q.id;save(q);$('#sheet').hidden=true;render();toast('Opened '+q.name)});
