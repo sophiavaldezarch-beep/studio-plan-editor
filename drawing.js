@@ -91,7 +91,7 @@ function block(f,layerOverride){
   case 'csTbl':R(-w/2,-d/2,w,d,FS);R(-w/2+.2,-d/2+.2,w-.4,d-.4,DT);return;
   case 'csSofa':{const q=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]];P(q,true,FS);R(-w/2,d/2-.55,w,.55,FS);R(-w/2,-d/2,.45,d-.55,FN);R(w/2-.45,-d/2,.45,d-.55,FN);return}
   case 'csSet':{for(const x of[-w/2+1.4,w/2-1.4]){R(x-1.4,-d/2,2.8,d,FS);R(x-1.4,d/2-.55,2.8,.55,FN)}R(-1.5,-d/2+.4,3,d-.8,FS);return}
-  case 'sand':R(-w/2,-d/2,w,d,ST(COL.furn,STD.edge,'#f4ecd9'));R(-w/2+.5,-d/2+.5,w-1,d-1,ST(COL.furn,STD.detail,'url(#pat_sand)'));return;
+  case 'sand':R(-w/2,-d/2,w,d,ST(COL.furn,STD.edge,'#f4ecd9'));R(-w/2+.5,-d/2+.5,w-1,d-1,ST(COL.furn,STD.detail));return;
   case 'play':{R(-w/2,-d/2,w*.42,d*.6,FS);R(-w/2+w*.42,-d/2+d*.15,w*.25,d*.45,FS);R(w/2-w*.33,-d/2+d*.25,w*.33,1.6,FS);Ln(w/2-w*.33,-d/2+d*.25+.8,w/2,-d/2+d*.25+.8,DT);R(-w/2+1,d/2-d*.4,1.4,d*.4,FN);for(let i=1;i<4;i++)Ln(-w/2+1,d/2-d*.4*i/4,-w/2+2.4,d/2-d*.4*i/4,DT);Ln(-w/2,-d/2,-w/2+w*.42,-d/2+d*.6,DT);Ln(-w/2,-d/2+d*.6,-w/2+w*.42,-d/2,DT);return}
   case 'csBar':{R(-w/2,-d/2,w,d,FS);Ln(-w/2,-d/2+.5,w/2,-d/2+.5,DT);R(-w/2+.6,-d/2+.6,2.2,d-1,FN);R(w/2-4,-d/2+.6,3.2,d-1,ST(COL.furn,STD.furn,COL.glass));return}
   case 'csBanq':R(-w/2,-d/2,w,d,FS);R(-w/2,d/2-.5,w,.5,FN);return;
@@ -128,12 +128,24 @@ function record(f,layer){const c=ctx,saved={};let M=[[1,0,0],[0,1,0]],stack=[],c
   finally{for(const k in over){if(saved[k]===undefined)delete c[k];else c[k]=saved[k]}for(const p of props){delete c[p];try{c[p]=keep[p]}catch(e){}}}
 }
 
+// ---------- flat geometry helpers (no clipping masks, so every shape is a plain editable path in Illustrator) ----------
+function hatchSegs(polys,ang,step,off){const ca=Math.cos(-ang),sa=Math.sin(-ang),R=p=>[p[0]*ca-p[1]*sa,p[0]*sa+p[1]*ca],ci=Math.cos(ang),si=Math.sin(ang),Ri=p=>[p[0]*ci-p[1]*si,p[0]*si+p[1]*ci];
+  const PP=polys.map(P=>P.map(R));let y0=1e9,y1=-1e9;for(const P of PP)for(const p of P){y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}const out=[];
+  for(let y=Math.ceil((y0-(off||0))/step)*step+(off||0);y<y1;y+=step){const xs=[];for(const P of PP)for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];if((a[1]>y)!==(b[1]>y))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]))}xs.sort((u,v)=>u-v);for(let i=0;i+1<xs.length;i+=2)out.push([Ri([xs[i],y]),Ri([xs[i+1],y])])}return out}
+function clipPolyRect(P,x0,y0,x1,y1){let out=P;const edges=[[p=>p[0]>=x0,(a,b)=>{const t=(x0-a[0])/(b[0]-a[0]);return[x0,a[1]+t*(b[1]-a[1])]}],[p=>p[0]<=x1,(a,b)=>{const t=(x1-a[0])/(b[0]-a[0]);return[x1,a[1]+t*(b[1]-a[1])]}],[p=>p[1]>=y0,(a,b)=>{const t=(y0-a[1])/(b[1]-a[1]);return[a[0]+t*(b[0]-a[0]),y0]}],[p=>p[1]<=y1,(a,b)=>{const t=(y1-a[1])/(b[1]-a[1]);return[a[0]+t*(b[0]-a[0]),y1]}]];
+  for(const[ins,cut]of edges){const inp=out;out=[];for(let i=0;i<inp.length;i++){const a=inp[i],b=inp[(i+1)%inp.length];if(ins(b)){if(!ins(a))out.push(cut(a,b));out.push(b)}else if(ins(a))out.push(cut(a,b))}if(!out.length)break}return out}
+function clipLineRect(P,x0,y0,x1,y1){const runs=[];let cur=null;const inR=p=>p[0]>=x0&&p[0]<=x1&&p[1]>=y0&&p[1]<=y1;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];let t0=0,t1=1;const dx=b[0]-a[0],dy=b[1]-a[1];let ok=true;
+    for(const[pp,q]of[[-dx,a[0]-x0],[dx,x1-a[0]],[-dy,a[1]-y0],[dy,y1-a[1]]]){if(pp===0){if(q<0){ok=false;break}}else{const t=q/pp;if(pp<0){if(t>t1){ok=false;break}if(t>t0)t0=t}else{if(t<t0){ok=false;break}if(t<t1)t1=t}}}
+    if(!ok){cur=null;continue}const A=[a[0]+t0*dx,a[1]+t0*dy],Bq=[a[0]+t1*dx,a[1]+t1*dy];if(!cur||t0>0){cur=[A];runs.push(cur)}cur.push(Bq);if(t1<1)cur=null}return runs}
+function offsetLine(P,dist,closed,sideOf){const n=P.length,out=[];for(let i=0;i<n;i++){const a=closed?P[(i-1+n)%n]:P[Math.max(0,i-1)],b=P[i],c=closed?P[(i+1)%n]:P[Math.min(n-1,i+1)];
+    const n1=i>0||closed?perp(unit(sub(b,a))):null,n2=i<n-1||closed?perp(unit(sub(c,b))):null;let m=n1&&n2?unit(add(n1,n2)):(n1||n2);const k=n1&&n2?Math.max(.35,dot(m,n1)):1;out.push(add(b,mul(m,sideOf*dist/k)))}return out}
+
 // ---------- stone walk (flagstone) pattern ----------
 function flagstone(polys,size){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const P of polys)for(const p of P){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])}
   const s=size,h=Math.sqrt(3)*s,jit=(vx,vy)=>{const kx=Math.round(vx*20),ky=Math.round(vy*20);return[vx+(hash(kx,ky)-.5)*s*.62,vy+(hash(ky+7,kx+3)-.5)*s*.62]};
-  const inside=q=>polys.some(P=>inPoly(P,q)||pProj(P.concat([P[0]]),q).dist<s*1.6);let d='';
+  const inside=q=>polys.some(P=>inPoly(P,q));let d='';
   for(let r=Math.floor(y0/(1.5*s))-1;r<=Math.ceil(y1/(1.5*s))+1;r++)for(let q=Math.floor(x0/h)-2;q<=Math.ceil(x1/h)+1;q++){const cx=h*(q+(r&1?.5:0)),cy=1.5*s*r;if(!inside([cx,cy]))continue;
-    const V=[];for(let i=0;i<6;i++){const t=Math.PI/6+i*Math.PI/3;V.push(jit(cx+s*Math.cos(t),cy+s*Math.sin(t)))}d+=D(V,true)}
+    const V=[];for(let i=0;i<6;i++){const t=Math.PI/6+i*Math.PI/3;V.push(jit(cx+s*Math.cos(t),cy+s*Math.sin(t)))}if(V.every(inside))d+=D(V,true)}
   return d}
 
 // ---------- the drawing ----------
@@ -153,36 +165,32 @@ window.makeDrawingSVG=function(opt={}){
   if(opt.sheet)sh=opt.sheet;const SW=sh[0]*72,SH=sh[1]*72;
   OX=bx0-((SW-planW)/2)/K;OY=by1+(((SH-titleH)-planH)/2)/K;
   const defs=[];
-  defs.push(`<pattern id="pat_plant" width="${r2(K*1.6)}" height="${r2(K*1.6)}" patternUnits="userSpaceOnUse"><circle cx="${r2(K*.35)}" cy="${r2(K*.4)}" r="${r2(K*.09)}" fill="${COL.plantDot}"/><circle cx="${r2(K*1.15)}" cy="${r2(K*1.2)}" r="${r2(K*.07)}" fill="${COL.plantDot}"/><circle cx="${r2(K*1.2)}" cy="${r2(K*.35)}" r="${r2(K*.05)}" fill="${COL.plantDot}"/></pattern>`);
-  defs.push(`<pattern id="pat_sand" width="${r2(K*.9)}" height="${r2(K*.9)}" patternUnits="userSpaceOnUse"><circle cx="${r2(K*.2)}" cy="${r2(K*.3)}" r="${r2(K*.05)}" fill="#b9a983"/><circle cx="${r2(K*.65)}" cy="${r2(K*.7)}" r="${r2(K*.04)}" fill="#b9a983"/></pattern>`);
-  defs.push(`<pattern id="pat_rubber" width="${r2(K*1.2)}" height="${r2(K*1.2)}" patternUnits="userSpaceOnUse"><circle cx="${r2(K*.3)}" cy="${r2(K*.3)}" r="${r2(K*.06)}" fill="#b8c7a8"/><circle cx="${r2(K*.9)}" cy="${r2(K*.85)}" r="${r2(K*.05)}" fill="#b8c7a8"/></pattern>`);
-  const HP={diag:`<path d="M0 ${r2(K*2)}L${r2(K*2)} 0" stroke="#55536a" stroke-width="${lw(STD.detail)}"/>`,cross:`<path d="M0 ${r2(K*2)}L${r2(K*2)} 0M0 0L${r2(K*2)} ${r2(K*2)}" stroke="#55536a" stroke-width="${lw(STD.detail)}"/>`,grid:`<path d="M0 0H${r2(K*2)}M0 0V${r2(K*2)}" stroke="#55536a" stroke-width="${lw(STD.detail)}"/>`,dots:`<circle cx="${r2(K)}" cy="${r2(K)}" r="${r2(K*.08)}" fill="#55536a"/>`};
-  for(const h in HP)defs.push(`<pattern id="pat_${h}" width="${r2(K*2)}" height="${r2(K*2)}" patternUnits="userSpaceOnUse">${HP[h]}</pattern>`);
-  const clip=(id,d,rule)=>{defs.push(`<clipPath id="${id}"><path d="${d}"${rule?` clip-rule="${rule}"`:''}/></clipPath>`);return `clip-path="url(#${id})"`};
+  const HP={diag:1,cross:1,grid:1,dots:1};
+  const hatchD=(P,h)=>{if(h==='dots'){let d='';for(const sg of hatchSegs([P],0,2))for(let x=Math.ceil(sg[0][0]/2)*2;x<sg[1][0];x+=2)d+=D([[x-.08,sg[0][1]],[x+.08,sg[0][1]]]);return d}
+    const segs=h==='grid'?hatchSegs([P],0,2).concat(hatchSegs([P],Math.PI/2,2)):h==='cross'?hatchSegs([P],Math.PI/4,2).concat(hatchSegs([P],-Math.PI/4,2)):hatchSegs([P],Math.PI/4,2);return segs.map(g=>D(g)).join('')};
   const used=new Set();
 
   // sheet
   put('Sheet',`<rect x="0" y="0" width="${SW}" height="${SH}" fill="#ffffff"/>`);
   // sidewalk + curb
-  if(!solo){const fr=clip('clip_frame',D([[bx0,by0],[bx1,by0],[bx1,by1],[bx0,by1]],true));put('Sidewalk_Curb',`<g ${fr}>`+SWALK.map(P=>`<path d="${D(P,true)}" ${ST(null,0,COL.sidewalk)}/>`).join('')+CURB.map(P=>`<path d="${D(P)}" ${ST(COL.ink,STD.edge,'none','stroke-linejoin="round"')}/>`).join('')+'</g>')}
+  if(!solo){for(const P of SWALK){const Q=clipPolyRect(P,bx0,by0,bx1,by1);if(Q.length>2)pth('Sidewalk_Curb',D(Q,true),ST(null,0,COL.sidewalk))}for(const P of CURB)for(const Q of clipLineRect(P,bx0,by0,bx1,by1))if(Q.length>1)pth('Sidewalk_Curb',D(Q),ST(COL.ink,STD.edge,'none','stroke-linejoin="round"'))}
   // site concrete, under-building concrete, joints
   if(SITE){const sd=D(SITE.ext,true);pth('Site_Concrete',sd,ST(null,0,COL.site));used.add('concrete');
-    const cp=clip('clip_site',sd);
-    if(ABOVE.length&&!solo){put('Under_Building_Concrete',`<g ${cp}>`+ABOVE.map(P=>`<path d="${D(P,true)}" fill="${COL.under}"/>`).join('')+'</g>');used.add('under')}
-    const J=isGround?5:0;if(J){let d='';const xs=SITE.ext.map(p=>p[0]),ys=SITE.ext.map(p=>p[1]);for(let x=Math.ceil(Math.min(...xs)/J)*J;x<Math.max(...xs);x+=J)d+=D([[x,Math.min(...ys)],[x,Math.max(...ys)]]);for(let y=Math.ceil(Math.min(...ys)/J)*J;y<Math.max(...ys);y+=J)d+=D([[Math.min(...xs),y],[Math.max(...xs),y]]);put('Joints',`<g ${cp}><path d="${d}" ${ST(COL.joint,STD.detail)}/></g>`)}}
+    if(ABOVE.length&&!solo){for(const P of ABOVE)pth('Under_Building_Concrete',D(P,true),ST(null,0,COL.under));used.add('under')}
+    const J=isGround?5:0;if(J){const d=hatchSegs([SITE.ext],0,J).concat(hatchSegs([SITE.ext],Math.PI/2,J)).map(g=>D(g)).join('');pth('Joints',d,ST(COL.joint,STD.detail))}}
   // stone walks (the web at ground) / web paths
   if(!solo&&!window.LAYOUT_VIEW&&WEB.length){const wd=WEB.map(P=>D(P,true)).join('');
-    if(isGround){const cp=clip('clip_web',wd);pth('Stone_Walks',wd,ST(null,0,COL.stone));put('Stone_Walks',`<g ${cp}><path d="${flagstone(WEB,2.5)}" ${ST(COL.stoneJoint,0.55,'none','stroke-linejoin="round"')}/></g>`);pth('Stone_Walks',wd,ST(COL.stoneEdge,STD.detail));used.add('stone')}
+    if(isGround){pth('Stone_Walks',wd,ST(null,0,COL.stone));pth('Stone_Walks',flagstone(WEB,2.5),ST(COL.stoneJoint,0.55,'none','stroke-linejoin="round"'));pth('Stone_Walks',wd,ST(COL.stoneEdge,STD.detail));used.add('stone')}
     else{pth('Stone_Walks',wd,ST('#4f7fd0',STD.detail,'#a9cdee','fill-opacity="0.45"'));used.add('web')}}
 
   const zoneDraw=(B,z)=>{const P=zonePts(z),d=D(P,true),t=z.t;
-    if(t==='planter'||t==='landscape'){pth('Planting_Areas',d,ST(null,0,COL.plant));pth('Planting_Areas',d,ST(null,0,'url(#pat_plant)'));const cp=clip('clip_z'+(uid++),d);put('Planting_Areas',`<g ${cp}><path d="${d}" ${ST(COL.plantEdge,0,'none',`stroke-width="${r2(K*1.0)}" stroke-opacity="0.18"`)}/></g>`);pth('Planting_Areas',d,ST(COL.plantEdge,STD.edge));used.add('plant');return}
+    if(t==='planter'||t==='landscape'){pth('Planting_Areas',d,ST(COL.plantEdge,STD.edge,COL.plant));used.add('plant');return}
     if(t==='dog'){pth('Planting_Areas',d,ST(COL.plantEdge,STD.detail,COL.dog));used.add('dog');return}
-    if(t==='playground'){pth('Planting_Areas',d,ST(null,0,COL.play));pth('Planting_Areas',d,ST(COL.plantEdge,STD.detail,'url(#pat_rubber)'));used.add('play');return}
-    if(t==='garage'){pth('Planting_Areas',d,ST(COL.ink,STD.edge,'#efeef0'));if(z.p.length>=4){const a=z.p[0],b=z.p[1],c=z.p[2],L=dist(a,b),u=unit(sub(b,a)),wv=sub(c,b);let s='';for(let x=2;x<L;x+=Math.max(.7,2.4-1.7*x/L)){const q=add(a,mul(u,x));s+=D([q,add(q,wv)])}const cp=clip('clip_z'+(uid++),d);put('Planting_Areas',`<g ${cp}><path d="${s}" ${ST(COL.fine,STD.detail)}/></g>`);const m0=add(add(a,mul(u,L*.15)),mul(wv,.5)),m1=add(add(a,mul(u,L*.8)),mul(wv,.5)),n=unit(wv),hs=Math.min(len(wv)*.22,2.2);pth('Planting_Areas',D([m0,m1]),ST(COL.ink,STD.door));pth('Planting_Areas',D([add(m1,mul(u,hs)),add(m1,mul(n,hs*.5)),add(m1,mul(n,-hs*.5))],true),ST(null,0,COL.ink))}return}
+    if(t==='playground'){pth('Planting_Areas',d,ST(COL.plantEdge,STD.detail,COL.play));used.add('play');return}
+    if(t==='garage'){pth('Planting_Areas',d,ST(COL.ink,STD.edge,'#efeef0'));if(z.p.length>=4){const a=z.p[0],b=z.p[1],c=z.p[2],L=dist(a,b),u=unit(sub(b,a)),wv=sub(c,b);let s='';for(let x=2;x<L;x+=Math.max(.7,2.4-1.7*x/L)){const q=add(a,mul(u,x));s+=D([q,add(q,wv)])}pth('Planting_Areas',s,ST(COL.fine,STD.detail));const m0=add(add(a,mul(u,L*.15)),mul(wv,.5)),m1=add(add(a,mul(u,L*.8)),mul(wv,.5)),n=unit(wv),hs=Math.min(len(wv)*.22,2.2);pth('Planting_Areas',D([m0,m1]),ST(COL.ink,STD.door));pth('Planting_Areas',D([add(m1,mul(u,hs)),add(m1,mul(n,hs*.5)),add(m1,mul(n,-hs*.5))],true),ST(null,0,COL.ink))}return}
     if(t==='drive'){pth('Planting_Areas',d,ST(COL.fine,STD.edge,'#f1f0f2',`stroke-dasharray="${r2(K*1.2)} ${r2(K*.8)}"`));return}
-    if(t==='hatch'){pth('Planting_Areas',d,ST('#55536a',STD.furn,z.h&&z.h!=='solid'?`url(#pat_${z.h})`:z.h==='solid'?'#d9d8de':'none'));return}
-    pth('Planting_Areas',d,ST(COL.fine,STD.detail,(ZT[t]||{}).c||'#eeeeee','fill-opacity="0.6"'));if(z.h&&HP[z.h])pth('Planting_Areas',d,ST(null,0,`url(#pat_${z.h})`))};
+    if(t==='hatch'){pth('Planting_Areas',d,ST('#55536a',STD.furn,z.h==='solid'?'#d9d8de':'none'));if(z.h&&HP[z.h])pth('Planting_Areas',hatchD(P,z.h),ST('#55536a',STD.detail));return}
+    pth('Planting_Areas',d,ST(COL.fine,STD.detail,(ZT[t]||{}).c||'#eeeeee','fill-opacity="0.6"'));if(z.h&&HP[z.h])pth('Planting_Areas',hatchD(P,z.h),ST('#55536a',STD.detail))};
 
   // buildings
   for(const B of VIS){
@@ -194,10 +202,10 @@ window.makeDrawingSVG=function(opt={}){
     // outside walls (cut), outside of the inside-face line
     if(!B.site){const L=B.extL,open=[];for(const e of B.fin)if(e.f==='open')open.push([e.s0,e.s1]);for(const e of B.glass||[])open.push([e.s0,e.s1]);
       const runs=cutRuns(L,open.concat(gaps.ext||[]),true)||[[0,L]];const E=EXT_TH;
-      const cid='clip_out'+(uid++);defs.push(`<clipPath id="${cid}"><path clip-rule="evenodd" d="M-99999 -99999H99999V99999H-99999Z${D(B.ext,true)}"/></clipPath>`);
-      const full=runs.length===1&&runs[0][1]-runs[0][0]>=L-.01;const rd=full?D(B.ext,true):runs.map(([a,b])=>D(pSub(B.ext,a,b,true))).join('');
-      put('Walls_Cut',`<g clip-path="url(#${cid})"><path d="${rd}" ${ST(COL.ink,0,'none',`stroke-width="${r2(2*E*K)}" stroke-linejoin="round"`)}/><path d="${rd}" ${ST(greyPoche?COL.pocheGrey:COL.poche,0,'none',`stroke-width="${r2(Math.max(.2,2*E*K-2*lw(STD.cut)))}" stroke-linejoin="round"`)}/><path d="${rd}" ${ST(COL.ink,0,'none',`stroke-width="${r2(2*lw(STD.cut))}" stroke-linejoin="round"`)}/></g>`);
-      if(!full)for(const[a,b]of runs)for(const s of[a,b]){const q=pAt(B.ext,((s%L)+L)%L),o=mul(perp(q.d),B.ccw?-1:1);pth('Walls_Cut',D([add(q.p,mul(o,-.02)),add(q.p,mul(o,E))]),ST(COL.ink,STD.jamb))}
+      const sg=B.ccw?-1:1,wf=ST(COL.ink,STD.cut,greyPoche?COL.pocheGrey:COL.poche,'stroke-linejoin="miter" stroke-miterlimit="3"');
+      const full=runs.length===1&&runs[0][1]-runs[0][0]>=L-.01;
+      if(full){const Pin=B.ext.slice(0,dist(B.ext[0],B.ext[B.ext.length-1])<.01?-1:undefined);pth('Walls_Cut',D(Pin,true)+D(offsetLine(Pin,E,true,sg),true),wf.replace('fill=','fill-rule="evenodd" fill='))}
+      else for(const[a,b]of runs){const P=pSub(B.ext,a,b,true);if(P.length<2)continue;pth('Walls_Cut',D(P.concat(offsetLine(P,E,false,sg).reverse()),true),wf)}
       for(const e of B.glass||[]){const P=pSub(B.ext,e.s0,e.s1,true);glassRun(P,E,mul([0,0],0),B)}}
     // interior / core walls (union drawing: dark stroke, then poche on top, so joins stay clean)
     const cutW=[],lowW=[],fen=[],glassW=[];
@@ -205,7 +213,7 @@ window.makeDrawingSVG=function(opt={}){
     const pieces=(w)=>{const P=wallPoly(w),L=plen(P),rs=cutRuns(L,gaps[w.id]||[],false);return rs.map(([a,b])=>{let Q=pSub(P,a,b);const e0=a<.02?w.th/2:0,e1=b>L-.02?w.th/2:0;return{Q:extendEnds(Q,e0,e1),cuts:[a>=.02?Q[0]:null,b<=L-.02?Q[Q.length-1]:null],d:P}})};
     const union=(list,layer,outline,fill,lwOut)=>{if(!list.length)return;let s1='',s2='',jam=[];const byTh={};for(const w of list){for(const pc of pieces(w)){(byTh[w.th]=byTh[w.th]||[]).push(pc.Q);pc.cuts.forEach((q,i)=>{if(q){const dd=unit(sub(pc.Q[i?pc.Q.length-1:0],pc.Q[i?pc.Q.length-2:1])),n=perp(dd);jam.push([add(q,mul(n,w.th/2)),add(q,mul(n,-w.th/2))])}})}}
       for(const th in byTh){const dd=byTh[th].map(Q=>D(Q)).join('');s1+=`<path d="${dd}" ${ST(outline,0,'none',`stroke-width="${r2(th*K)}" stroke-linejoin="miter"`)}/>`;s2+=`<path d="${dd}" ${ST(fill,0,'none',`stroke-width="${r2(Math.max(.15,th*K-2*lw(lwOut)))}" stroke-linejoin="miter"`)}/>`}
-      put(layer,'<g>'+s1+s2+'</g>');for(const j of jam)pth(layer,D(j),ST(outline,lwOut))};
+      put(layer,s1+s2);for(const j of jam)pth(layer,D(j),ST(outline,lwOut))};
     union(cutW,'Walls_Cut',COL.ink,greyPoche?COL.pocheGrey:COL.poche,STD.cutIn);
     union(lowW,'Low_Walls_Fences',COL.ink,COL.low,STD.low);if(lowW.length)used.add('low');
     for(const w of fen){for(const pc of pieces(w)){pth('Low_Walls_Fences',D(pc.Q),ST(COL.ink,STD.low));const L=plen(pc.Q),n=Math.max(1,Math.round(L/6));for(let i=0;i<=n;i++){const q=pAt(pc.Q,L*i/n),h=.22,u=mul(q.d,h),v=mul(perp(q.d),h);pth('Low_Walls_Fences',D([sub(sub(q.p,u),v),sub(add(q.p,u),v),add(add(q.p,u),v),add(sub(q.p,u),v)],true),ST(null,0,COL.ink))}}used.add('fence')}
