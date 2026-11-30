@@ -284,7 +284,7 @@ function derive(B){cleanB(B);const key=JSON.stringify(B.ext)+(B.site?'':JSON.str
   B.clip=new Path2D();B.clip.rect(B.bb[0]-50,B.bb[1]-50,B.bb[2]-B.bb[0]+100,B.bb[3]-B.bb[1]+100);B.clip.addPath(B.extPath);autoFin(B)}
 // outside wall edits: the outline is a closed ring, ext[0] repeats at the end
 const EXT_LIM=4;let limT=0;
-function extOK(B){const cw=B.walls.filter(w=>w.t==='core');for(const q of B.ext)if(pProj(B.ext0,q).dist>EXT_LIM+.01&&!cw.some(w=>pProj([w.a,w.b],q).dist<.4))return false;return true}
+function extOK(B){return true;const cw=B.walls.filter(w=>w.t==='core');for(const q of B.ext)if(pProj(B.ext0,q).dist>EXT_LIM+.01&&!cw.some(w=>pProj([w.a,w.b],q).dist<.4))return false;return true}
 function limNote(){if(Date.now()-limT>5000){limT=Date.now();toast('Outside walls only move up to 4 ft from where they started, so the building shape stays.',4200)}}
 function faceAt(B,pt,d){const o=mul(perp(d),B.ccw?-1:1);for(const t of[1.5,3.5,6]){const x=add(pt,mul(o,t));for(const P of GATH)if(inPoly(P,x))return'gath';if(WEB.some(P=>inPoly(P,x))&&!WEBH.some(P=>inPoly(P,x)))return'web'}return null}
 function autoFin(B){B.auto=[];B.glass=[];if(B.site||LEVEL==='G')return;const L=B.extL,n=Math.max(4,Math.round(L/0.5)),bal=B.walls.filter(w=>w.t==='balcony');let cur=null,gc=null;
@@ -294,7 +294,7 @@ function autoFin(B){B.auto=[];B.glass=[];if(B.site||LEVEL==='G')return;const L=B
   for(let i=B.auto.length-1;i>0;i--){const x=B.auto[i-1],y=B.auto[i];if(x.f===y.f&&y.s0-x.s1<3){x.s1=y.s1;B.auto.splice(i,1)}}if(B.auto.length>1){const x=B.auto[B.auto.length-1],y=B.auto[0];if(x.f===y.f&&(L-x.s1)+y.s0<3){x.s1=L;y.s0=0}}for(let i=B.glass.length-1;i>0;i--)if(B.glass[i].s0-B.glass[i-1].s1<2.2){B.glass[i-1].s1=B.glass[i].s1;B.glass.splice(i,1)}B.auto=B.auto.filter(e=>!B.glass.some(g=>e.s0>=g.s0-.01&&e.s1<=g.s1+.01));
   B.solid=null;if(B.glass.length){B.solid=[];let a=0;for(const g of B.glass){if(g.s0-a>0.05)B.solid.push([a,g.s0]);a=g.s1}if(L-a>0.05)B.solid.push([a,L])}}
 // a piece of outside wall may be reshaped only where it faces the web, a gathering space or a core
-function extFree(B,i){if(B.unl||LEVEL==='G')return true;const a=B.ext[i-1],b=B.ext[i],m=mul(add(a,b),.5),o=mul(perp(unit(sub(b,a))),B.ccw?-1:1);
+function extFree(B,i){return true;const a=B.ext[i-1],b=B.ext[i],m=mul(add(a,b),.5),o=mul(perp(unit(sub(b,a))),B.ccw?-1:1);
   for(const t of[1.5,3.5,6]){const q=add(m,mul(o,t));if(WEB.some(P=>inPoly(P,q))&&!WEBH.some(P=>inPoly(P,q)))return true;for(const P of GATH)if(inPoly(P,q))return true}
   for(const O of BL)for(const c of O.cores)if(inPoly(c,m)||pProj(c,m).dist<3.5)return true;return false}
 function setRing(B,R){B.ext=R.map(r3).concat([r3(R[0])])}
