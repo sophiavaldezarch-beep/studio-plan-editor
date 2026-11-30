@@ -168,7 +168,7 @@ function parseLen(str){str=String(str).replace(/[\u2018\u2019\u2032\u00b4`]/g,"'
   let ft=0,inch=0;if(str.includes("'")){const[a,b]=str.split("'");ft=num(a);inch=num((b||'').replace('"',''))}else if(str.includes('"'))inch=num(str.replace('"',''));else ft=num(str);
   const v=ft+inch/12;return Number.isFinite(v)?v:null}
 // ---------- state ----------
-let BL=[],WEB=[],GATH=[],ABOVE=[],CURB=[],SWALK=[],LEVEL='L2',base={},saved={},newZone='landscape',zchain=null;
+let BL=[],WEB=[],WEBH=[],GATH=[],ABOVE=[],CURB=[],SWALK=[],LEVEL='L2',base={},saved={},newZone='landscape',zchain=null;
 let view={cx:0,cy:0,k:3},Wd=800,Hd=600,dpr=1;
 let shiftDown=false;addEventListener('keydown',e=>{if(e.key==='Shift')shiftDown=true});addEventListener('keyup',e=>{if(e.key==='Shift')shiftDown=false});addEventListener('blur',()=>{shiftDown=false});const ortho=(dv,on)=>on?(Math.abs(dv[0])>=Math.abs(dv[1])?[dv[0],0]:[0,dv[1]]):dv;
 let solo='',hl=new Set(),alignB=null,matchB=null,moveB=null,moveCur=null;const hid=B=>solo&&B.id!==solo&&true,VB={forEach(f){BL.forEach((B,i)=>{if(!hid(B))f(B,i)})},[Symbol.iterator]:function*(){for(const B of BL)if(!hid(B))yield B}};
@@ -286,7 +286,7 @@ function derive(B){cleanB(B);const key=JSON.stringify(B.ext)+(B.site?'':JSON.str
 const EXT_LIM=4;let limT=0;
 function extOK(B){const cw=B.walls.filter(w=>w.t==='core');for(const q of B.ext)if(pProj(B.ext0,q).dist>EXT_LIM+.01&&!cw.some(w=>pProj([w.a,w.b],q).dist<.4))return false;return true}
 function limNote(){if(Date.now()-limT>5000){limT=Date.now();toast('Outside walls only move up to 4 ft from where they started, so the building shape stays.',4200)}}
-function faceAt(B,pt,d){const o=mul(perp(d),B.ccw?-1:1);for(const t of[1.5,3.5,6]){const x=add(pt,mul(o,t));for(const P of GATH)if(inPoly(P,x))return'gath';for(const P of WEB)if(inPoly(P,x))return'web'}return null}
+function faceAt(B,pt,d){const o=mul(perp(d),B.ccw?-1:1);for(const t of[1.5,3.5,6]){const x=add(pt,mul(o,t));for(const P of GATH)if(inPoly(P,x))return'gath';if(WEB.some(P=>inPoly(P,x))&&!WEBH.some(P=>inPoly(P,x)))return'web'}return null}
 function autoFin(B){B.auto=[];B.glass=[];if(B.site||LEVEL==='G')return;const L=B.extL,n=Math.max(4,Math.round(L/0.5)),bal=B.walls.filter(w=>w.t==='balcony');let cur=null,gc=null;
   for(let i=0;i<n;i++){const s0=L*i/n,s1=L*(i+1)/n,q=pAt(B.ext,(s0+s1)/2);let gl=false;for(const w of bal){const pr=pProj(wallPoly(w),q.p);if(pr.dist<1.6&&Math.abs(dot(pr.d,q.d))>0.8){if(!w.m){const u=unit(sub(w.b,w.a)),t=dot(sub(q.p,w.a),u);if(t<-.25||t>dist(w.a,w.b)+.25)continue}gl=true;break}}
     if(gl){cur=null;if(gc)gc.s1=s1;else{gc={s0,s1};B.glass.push(gc)}continue}gc=null;
@@ -295,7 +295,7 @@ function autoFin(B){B.auto=[];B.glass=[];if(B.site||LEVEL==='G')return;const L=B
   B.solid=null;if(B.glass.length){B.solid=[];let a=0;for(const g of B.glass){if(g.s0-a>0.05)B.solid.push([a,g.s0]);a=g.s1}if(L-a>0.05)B.solid.push([a,L])}}
 // a piece of outside wall may be reshaped only where it faces the web, a gathering space or a core
 function extFree(B,i){if(B.unl||LEVEL==='G')return true;const a=B.ext[i-1],b=B.ext[i],m=mul(add(a,b),.5),o=mul(perp(unit(sub(b,a))),B.ccw?-1:1);
-  for(const t of[1.5,3.5,6]){const q=add(m,mul(o,t));for(const P of WEB)if(inPoly(P,q))return true;for(const P of GATH)if(inPoly(P,q))return true}
+  for(const t of[1.5,3.5,6]){const q=add(m,mul(o,t));if(WEB.some(P=>inPoly(P,q))&&!WEBH.some(P=>inPoly(P,q)))return true;for(const P of GATH)if(inPoly(P,q))return true}
   for(const O of BL)for(const c of O.cores)if(inPoly(c,m)||pProj(c,m).dist<3.5)return true;return false}
 function setRing(B,R){B.ext=R.map(r3).concat([r3(R[0])])}
 function moveExtSeg(B,i,dn){const R=B.ext.slice(0,-1),n=R.length,ia=(i-1+n)%n,ib=i%n,a=R[ia],b=R[ib],nv=perp(unit(sub(b,a)));const sl=(pt,o)=>{const g=unit(sub(pt,o));return Math.abs(dot(g,nv))>0.25?add(pt,mul(g,dn/dot(g,nv))):add(pt,mul(nv,dn))};const na=sl(a,R[(ia-1+n)%n]),nb=sl(b,R[(ib+1)%n]);R[ia]=na;R[ib]=nb;setRing(B,R)}
@@ -378,7 +378,7 @@ function fitLevel(B,src){const F=(((src||DATA||{}).levels||{})[FLOOR]||{}).fit,f
   B.walls=out;
   B.ops=B.ops.filter(o=>{if(o.host==='ext')return!inCut(o.c)&&segAt(ring,o.c).d<1.2;if(gone.has(o.host))return false;const ps=remap[o.host];if(!ps)return true;if(inCut(o.c))return false;let bp=null,bd=1e9;for(const q of ps){const dd=segAt([q.a,q.b,q.a],o.c).d;if(dd<bd){bd=dd;bp=q}}if(bd>.6)return false;o.host=bp.id;return true});
   B.furn=B.furn.filter(x=>!x.c||CF[x.t]||!inCut(x.c));B.labels=(B.labels||[]).filter(x=>!x.c||!inCut(x.c));B.fin=(B.fin||[]).filter(x=>x.bg);B.ext0=B.ext;return true}
-function setLvl(d){const lv=(d.levels||{})[FLOOR];WEB=lv?lv.web:d.web;GATH=lv?lv.gath:d.gath}
+function setLvl(d){const lv=(d.levels||{})[FLOOR];WEB=lv?lv.web:d.web;GATH=lv?lv.gath:d.gath;WEBH=(lv&&lv.webh)||[]}
 function loadBase(d){setLvl(d);ABOVE=d.above||[];CURB=d.curb||[];SWALK=d.sidewalk||[];LEVEL=d.level||'L2';BL=d.bld.map(b=>{const B={id:b.id,name:b.name||'',site:!!b.site,ext:b.ext,ext0:b.ext,rooms:b.rooms||[],cores:b.cores||[],walls:[],ops:[],furn:[],labels:[],fin:[],zones:[],n:0};derive(B);
   let wi=0;for(const w of b.walls)for(let i=1;i<w.p.length;i++){if(dist(w.p[i-1],w.p[i])<0.02)continue;B.walls.push({id:'w'+(wi++),t:w.t,th:w.th,a:w.p[i-1],b:w.p[i],m:null})}
   let oi=0;const place=(c,wd,t,swing,st)=>{let best={host:'ext',dist:pProj(B.ext,c).dist,d:pProj(B.ext,c).d};for(const w of B.walls){const pr=pProj([w.a,w.b],c);if(pr.dist<best.dist-0.05)best={host:w.id,dist:pr.dist,d:pr.d}}
@@ -560,7 +560,7 @@ function render(){raf=0;dimHits=[];for(const B of BL)derive(B);{const dn=documen
   for(const B of VB)if(B.site){ctx.fillStyle='#f4f3ef';ctx.fill(B.extPath)}
   if(!solo&&CURB.length){ctx.save();ctx.fillStyle=opts.dwg?'#f3f3f3':'#eeedf2';for(const P of SWALK){path(P,true);ctx.fill()}ctx.lineJoin='round';ctx.lineCap='butt';for(const P of CURB){path(P);ctx.strokeStyle=opts.dwg?'#bdbdbd':'#c4c2cf';ctx.lineWidth=.5;ctx.stroke();ctx.strokeStyle=C.ink;ctx.lineWidth=px(1.3);ctx.stroke()}ctx.restore();
     if(view.k>1.6)for(const P of CURB){const L=plen(P);for(const t of[.2,.5,.8]){const q=pAt(P,L*t);label('CURB',add(q.p,mul(perp(q.d),-2.2)),{size:9,color:C.note})}}}
-  if(!solo&&!window.LAYOUT_VIEW){ctx.fillStyle=LEVEL==='G'?'#ece5d8':C.web;for(const P of WEB){path(P,true);ctx.fill()}ctx.fillStyle=C.gath;for(const P of GATH){path(P,true);ctx.fill()}}
+  if(!solo&&!window.LAYOUT_VIEW){ctx.fillStyle=LEVEL==='G'?'#ece5d8':C.web;{ctx.beginPath();for(const P of WEB.concat(WEBH)){P.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath()}ctx.fill('evenodd')}ctx.fillStyle=C.gath;for(const P of GATH){path(P,true);ctx.fill()}}
   const selKey=new Set(sel.map(q=>q.b+q.k+q.id)),hk=hover?hover.b+hover.k+hover.id:'';
   const drawW=(B,bi,w)=>{const WP=wallPoly(w);if(w.t==='balcony'){ctx.lineCap='butt';path(WP);ctx.strokeStyle=C.glassEdge;ctx.lineWidth=w.th+px(2.4);ctx.stroke();ctx.strokeStyle=C.glass;ctx.lineWidth=w.th;ctx.stroke();ctx.strokeStyle='#5c6066';ctx.lineWidth=px(1.4);ctx.stroke();ctx.lineCap='square'}
       else if(w.t==='ref'){ctx.save();ctx.lineCap='butt';let Q=WP;if(!w.m){const u=unit(sub(w.b,w.a)),ex=Math.max(1.5,px(14));Q=[sub(w.a,mul(u,ex)),add(w.b,mul(u,ex))]}path(Q);ctx.setLineDash([px(9),px(5)]);ctx.strokeStyle='#2e9e5b';ctx.lineWidth=px(1.3);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#2e9e5b';for(const q of[w.a,w.b]){ctx.beginPath();ctx.arc(q[0],q[1],px(2.6),0,7);ctx.fill()}ctx.restore()}
